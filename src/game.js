@@ -432,12 +432,17 @@ function mkMinion(team,kind,i){const S=MIN[kind],u=Math.floor(G.t/90),fw=team?-1
  const p=ptAt(SPS[team],off),hp=S.hp+S.hpU*u;
  return mkUnit({type:'minion',team,kind,x:p.x+rnd(-8,8),y:p.y+rnd(-8,8),off,r:S.r,hp,maxHp:hp,ad:S.ad+S.adU*u,range:S.range,atkCd:S.cd,atkT:rnd(0,.5),ms:350,gold:S.gold+(kind==='cannon'?u:0),xp:S.xp,forceT:0,face:team?Math.PI:-Math.PI/2})}
 
-function newGame(){
- G={t:0,spawnQ:[],ents:[],projs:[],delayed:[],texts:[],fxq:[],wave:0,nextWave:10,over:false,paused:false,first:false,diff:2,mode,announce:null,amove:false};
+function newGame(playerKind=pick, opponentKind=foePick, matchMode=mode){
+ if(opponentKind==='rand'){
+  const opponents=Object.keys(HEROES).filter(kind=>kind!==playerKind);
+  opponentKind=opponents[Math.floor(Math.random()*opponents.length)];
+ }
+ G={t:0,spawnQ:[],ents:[],projs:[],delayed:[],texts:[],fxq:[],wave:0,nextWave:10,over:false,paused:false,first:false,diff:2,mode:matchMode,announce:null,amove:false};
  G.towers=[mkTower(0),mkTower(1)];G.inner=[mkTower(0,true),mkTower(1,true)];
- G.player=mkHero(pick,0,true);{const o=Object.keys(HEROES).filter(k=>k!==pick);G.ai=mkHero(foePick==='rand'?o[Math.floor(Math.random()*o.length)]:foePick,1,false)}
+ G.player=mkHero(playerKind,0,true);
+ G.ai=mkHero(opponentKind,1,false);
  G.ents.push(G.towers[0],G.towers[1],G.inner[0],G.inner[1],G.player,G.ai);
- if(mode==='lv6')for(const h of [G.player,G.ai]){for(let l=1;l<=6;l++){h.lvl=l;h.sp=1;levelSkill(h,h.def.order[l-1])}h.sp=0;h.gold=1500;recalc(h);h.hp=h.maxHp;h.mp=h.maxMp}   // 六级模式：双方 6 级、技能已加好、带 1500 金币出门
+ if(matchMode==='lv6')for(const h of [G.player,G.ai]){for(let l=1;l<=6;l++){h.lvl=l;h.sp=1;levelSkill(h,h.def.order[l-1])}h.sp=0;h.gold=1500;recalc(h);h.hp=h.maxHp;h.mp=h.maxMp}   // 六级模式：双方 6 级、技能已加好、带 1500 金币出门
 }
 const enemyHero=h=>h===G.player?G.ai:G.player;
 const SIGHT={hero:1350,minion:1100,tower:1350};

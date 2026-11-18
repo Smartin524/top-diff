@@ -13,6 +13,7 @@ html,body{background:#000}
 #stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;background:var(--ink)}
 #gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{pointer-events:none}
+#stage:has(#menu:not(.hidden)) :is(#hud,#gl,#ov){visibility:hidden}
 .hidden{display:none!important}
 button{font:inherit;color:var(--text);background:#16212c;border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--dim)}
