@@ -440,7 +440,7 @@ function resize(){const W=window.innerWidth||1280,H=window.innerHeight||720,sc=M
  const pr=Math.min(2.5,(window.devicePixelRatio||1)*sc);V.dpr=V.q==='low'?Math.min(pr,sc):pr;
  renderer.setPixelRatio(V.dpr);renderer.setSize(1280,720,false);camera.aspect=16/9;camera.updateProjectionMatrix();
  ov.width=Math.round(1280*V.dpr);ov.height=Math.round(720*V.dpr)}
-function resetRender(){while(dyn.children.length)dyn.remove(dyn.children[0]);for(const f of V.fx)scene.remove(f.m);V.fx=[];for(const t of V.tele)scene.remove(t.m);V.tele=[];V.cam.x=FOUNT[0].x;V.cam.z=FOUNT[0].y;V.cam.lock=true}
+function resetRender(){while(dyn.children.length){const child=dyn.children[0];releaseChampion(child);dyn.remove(child)}for(const f of V.fx)scene.remove(f.m);V.fx=[];for(const t of V.tele)scene.remove(t.m);V.tele=[];V.cam.x=FOUNT[0].x;V.cam.z=FOUNT[0].y;V.cam.lock=true}
 const _v=new THREE.Vector3(),_ray=new THREE.Raycaster(),_plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_v2=new THREE.Vector2();
 function proj(x,h,y){_v.set(x,h,y).project(camera);return {x:(_v.x+1)/2*V.w,y:(1-_v.y)/2*V.h,ok:_v.z<1}}
 function updMouseWorld(){_v2.set(V.mouse.nx,V.mouse.ny);_ray.setFromCamera(_v2,camera);if(_ray.ray.intersectPlane(_plane,_v)){V.mouse.wx=_v.x;V.mouse.wy=_v.z}}
@@ -464,7 +464,7 @@ function spawnFx(o){let m,upd;const c=o.c||0xffffff;
 /* Hero motion layer: seconds use the simulation clock, never wall time.
    Visual casts observe successful gameplay actions; they do not schedule damage.
    Angles are radians. Weapon +X points from grip toward the blade. */
-// Reference timestamps and coverage are shipped in 动画参考与校对.html.
+// Default skin and animation sources are listed in art/SOURCES.md.
 // Clip-local timing is retargeted to this game's simulation hit clocks.
 const MOTION_IDLE = {
  sett:{rR:1.05,rL:1.15,sR:-.3,sL:.35,eR:1.5,eL:1.55,wy:0,wz:0,twist:-.15,lean:.08},
@@ -499,7 +499,7 @@ function recordHeroCast(h,i,before){
  if(i===1&&['rage','bleed','wm'].includes(h.kind))return;
  if(i===2&&h.kind==='duel')return;
  // Riot Q/R clips: these buffs retain locomotion and attack poses.
- if((h.kind==='tryn'&&(i===0||i===3))||(h.kind==='duel'&&i===3))return;
+ if(h.kind==='duel'&&i===3)return;
  const times={sett:[0,.95,.55,.85],garen:[0,0,3,.8],rage:[.32,0,.3,.65],bleed:[1.05,0,.65,.64],blade:[.88,.55,.25,.7],iron:[.82,.45,.6,.7],wm:[.65,0,2.3,.68],duel:[.45,1,0,.45],tryn:[.4,.55,.6,.65]};
  let hit=0,duration=times[h.kind][i];if(h.kind==='sett')hit=[0,SETT.wWindup,.2,SETT.grabDuration][i];
  if(h.kind==='wm'&&i===3)hit=JAX_R_IMPACT;if(h.kind==='garen'&&i===3)hit=.45;
@@ -785,7 +785,7 @@ function updateWeaponTrail(e,u,m,active,dt){
 
 function syncEnt(e,dt){
  if(!e._m){e._m=makeModel(e);const u0=e._m.userData;u0.ent=e;
-  if(e.type==='hero'){u0.flash=[];e._m.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material=o.material.clone();u0.flash.push({m:o.material,c:o.material.emissive.clone()})}})}}
+  if(e.type==='hero'){attachChampion(e,e._m);u0.flash=[];e._m.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material=o.material.clone();u0.flash.push({m:o.material,c:o.material.emissive.clone()})}})}}
  const m=e._m,u=m.userData;
  if(u.flash){const op=e.alive&&e.bush>=0?.45:1;if(op!==u.op){u.op=op;for(const q of u.flash){q.m.transparent=op<1;q.m.opacity=op;q.m.depthWrite=op>=1;q.m.needsUpdate=true}}}
  if(u.flash){const f=e.alive&&e.hitT>0?Math.min(1,e.hitT/.14)*.6:0;if(f!==u.lastF){u.lastF=f;for(const q of u.flash)q.m.emissive.setRGB(q.c.r+f,q.c.g+f,q.c.b+f*.85)}}
@@ -793,7 +793,7 @@ function syncEnt(e,dt){
   const p=G.player;u.range.visible=e.alive&&e.team!==p.team&&p.alive&&dist(p,e)<e.range+450;if(u.range.visible)u.range.material.color.setHex(e.target===p?0xff2222:0xffb0b0);return}
  if(e.type==='hero'&&!e.alive){if(u.trail){u.trail.mesh.visible=false;u.trail.samples.length=0}if(u.dieT===undefined){u.dieT=0;u.dieVis=m.visible;if(u.ceG)u.ceG.visible=false;if(u.rc)u.rc.visible=false}
   u.dieT+=dt;const k=clamp(u.dieT/.6,0,1),E=1-Math.pow(1-k,3);m.visible=u.dieVis&&u.dieT<2.6;if(!m.visible)return;
-  m.position.set(e.x,u.dieT>1.7?-(u.dieT-1.7)*140:0,e.y);u.body.rotation.set(0,0,1.4*E);u.body.position.set(-20*E,-12*E,0);
+  m.position.set(e.x,u.dieT>1.7?-(u.dieT-1.7)*140:0,e.y);if(u.champion){animateChampion(e,m);return}u.body.rotation.set(0,0,1.4*E);u.body.position.set(-20*E,-12*E,0);
   if(u.up)u.up.rotation.set(0,0,.25*E);if(u.head)u.head.rotation.set(0,.3*E,.45*E);
   u.legL.rotation.z=.25*E;u.legR.rotation.z=.6*E;u.legL.userData.k.rotation.z=-.5*E;u.legR.userData.k.rotation.z=-.2*E;
   u.aL.a.rotation.z=2.2*E;u.aR.a.rotation.z=1.7*E;u.aL.f.rotation.z=.2;u.aR.f.rotation.z=.2;
@@ -830,6 +830,16 @@ function syncEnt(e,dt){
  let yaw=-e.face;const an=e.anim,ap=an?an.t/an.d:0;
  const w=e.moving?Math.sin(G.t*15+e.x*.01)*.75:0;
  const hb=e.hitT>0?1+e.hitT*.9:1;
+ if(u.champion){
+  const scale=e.ult>0?1.22:e.we>0?1.14:1;
+  m.scale.setScalar(scale);
+  const delta=yaw-(u.yaw??yaw);
+  u.yaw=(u.yaw??yaw)+Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*18);
+  m.rotation.y=u.yaw;
+  animateChampion(e,m);
+  heroInd(e,m,u);
+  return;
+ }
  if(e.type==='hero'){
   const sc=(e.ult>0?1.22:e.we>0?1.14:1)*hb*(u.sc||1);m.scale.set(sc,sc,sc);
   const mix=(c,i,k,f)=>c<0?i+(k-i)*-c:i+(f-i)*c;
