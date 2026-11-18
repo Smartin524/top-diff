@@ -689,10 +689,10 @@ function moveToward(u,x,y,dt){const dd=Math.hypot(x-u.x,y-u.y);if(dd<2)return tr
 /* ---------- 技能 ---------- */
 function skillCd(h,i){return R5(h.def.skills[i].cd,h.ranks[i])/(1+(h.itemHaste||0)/100)}
 function skillCost(h,i){if(i===2&&h.ce>0)return 0;const c=h.def.skills[i].cost;return c?R5(c,h.ranks[i]):0}
-function castSkill(h,i,tx,ty){const before={stage:h.qN||0};const ok=castSkill0(h,i,tx,ty);
+function castSkill(h,i,tx,ty,lockedTarget){const before={stage:h.qN||0};const ok=castSkill0(h,i,tx,ty,lockedTarget);
  if(ok){if(h.itemState)h.itemState.spellblade=true;recordHeroCast(h,i,before);if(h.wind>0&&!h.dash)h.wind=0;castSfx(h,i)}
  return ok}
-function castSkill0(h,i,tx,ty){
+function castSkill0(h,i,tx,ty,lockedTarget){
  const tf=h.kind==='tryn';if(h.silence>0||h.stasis>0)return false;if(h.kind==='garen'&&i===2&&h.ge>0){if(!h.alive||h.stun>0)return false;h.ge=0;h._motionCast=null;return true;}
  if(!G||G.over||!h.alive||(h.stun>0&&!(tf&&i===3))||(h.dash&&!(tf&&(i===0||i===3)))||(h.lock>0&&!(h.kind==='blade'&&i===2)&&!(tf&&i===3))||h.cds[i]>0||h.ranks[i]<1)return false;
  const cost=skillCost(h,i);if(h.mp<cost)return false;
@@ -702,7 +702,7 @@ function castSkill0(h,i,tx,ty){
  if(h.kind==='garen')return castGaren(h,i,ang,rk);
  if(h.kind==='blade')return castBlade(h,i,ang,rk,tx,ty);if(h.kind==='iron')return castIron(h,i,ang,rk);
  if(h.kind==='tryn'){const ok=castTryn(h,i,ang,rk,tx,ty);if(ok)h.recall=0;return ok}
- if(h.kind==='wm'||h.kind==='duel'){const ok=(h.kind==='wm'?castWM:castDuel)(h,i,ang,rk,tx,ty);if(ok){h.mp-=cost;h.recall=0}return ok}
+ if(h.kind==='wm'||h.kind==='duel'){const ok=(h.kind==='wm'?castWM:castDuel)(h,i,ang,rk,tx,ty,lockedTarget);if(ok){h.mp-=cost;h.recall=0}return ok}
  const units=foes(h.team).filter(e=>e.type!=='tower');
  if(h.kind==='rage'){
   if(i===0){
@@ -896,9 +896,22 @@ function castTryn(h,i,ang,rk,tx,ty){const C=Math.cos(ang),S=Math.sin(ang);
   h.dash={vx:C*L/dur,vy:S*L/dur,t:dur,hit:new Set(),dmg:R5([80,120,160,200,240],rk)+bAD(h)+.8*h.ap,second:true,rad:225};h.face=ang;h.wind=0;h.anim={k:'spin',t:0,d:dur,n:2};
   h.cds[2]=skillCd(h,2);return true}
  h.ud=5;h.fury=Math.min(100,h.fury+R5([50,75,100],rk));fx('ring',{x:h.x,y:h.y,r:300,c:0xff3b2b,life:.5});fx('pillar',{x:h.x,y:h.y,c:0xff3b2b,life:.7});h.cds[3]=skillCd(h,3);return true}
-function castWM(h,i,ang,rk,tx,ty){
- if(i===0){let t=null,bd=1e9;for(const e of foes(h.team)){if(e.type==='tower'||!e.seen||(h.realm&&!e.realm)||dist(e,h)>700+e.r)continue;const dm=Math.hypot(e.x-tx,e.y-ty);if(dm<bd){bd=dm;t=e}}
-  if(!t||bd>350)return false;
+function leapTargetInRange(h,t){
+ return t&&t.alive&&t.seen&&t.team!==h.team&&t.type!=='tower'&&(!h.realm||t.realm)&&dist(t,h)<=700+t.r;
+}
+function leapTargetAt(h,x,y){
+ let nearest=null,best=Infinity;
+ for(const e of foes(h.team)){
+  if(!leapTargetInRange(h,e))continue;
+  const distance=Math.hypot(e.x-x,e.y-y);
+  if(distance<=350&&distance<best){nearest=e;best=distance}
+ }
+ return nearest;
+}
+function castWM(h,i,ang,rk,tx,ty,lockedTarget){
+ if(i===0){
+  const t=lockedTarget===undefined?leapTargetAt(h,tx,ty):lockedTarget;
+  if(!leapTargetInRange(h,t))return false;
   const a=Math.atan2(t.y-h.y,t.x-h.x),d=Math.max(0,dist(t,h)-h.r-t.r+10),dur=Math.max(.14,d/1700);
   h.dash={vx:Math.cos(a)*d/dur,vy:Math.sin(a)*d/dur,t:dur,hit:new Set(),plain:true};h.jump=h.jumpD=dur+.05;h.face=a;h.wind=0;h.anim={k:'atk',t:0,d:dur+.15};
   G.delayed.push({t:dur,total:dur,hide:true,fn(){if(!h.alive||!t.alive)return;damage(h,t,R5([65,105,145,185,225],h.ranks[0])+bAD(h),'phys');

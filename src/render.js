@@ -971,14 +971,7 @@ function render(dt){if(V.envAnim)V.envAnim(dt);
  V.fx=V.fx.filter(f=>{f.t+=dt;if(f.t>=f.life){scene.remove(f.m);f.m.material.dispose();return false}f.upd(f.t/f.life);return true});
  // 草丛：自己在里面时变透明
  BUSH.forEach((b,i)=>{V.bushMat[i].opacity=p.alive&&p.bush===i?.45:1});
- // 鼠标悬停目标
- // 鼠标悬停目标：英雄优先。英雄按屏幕上整个身体的范围判定，和兵叠在一起时也选英雄；没点到英雄再选最近的小兵或塔
- let hv=null,bd=1e9;const mx=V.mouse.x,my=V.mouse.y;
- for(const e of G.ents){if(!e.alive||e.team===p.team||e.type!=='hero'||!e.seen)continue;
-  const a=proj(e.x,0,e.y),b=proj(e.x,190,e.y),vx=b.x-a.x,vy=b.y-a.y,t=clamp(((mx-a.x)*vx+(my-a.y)*vy)/(vx*vx+vy*vy||1),0,1),sd=Math.hypot(mx-a.x-vx*t,my-a.y-vy*t);
-  if((sd<38||Math.hypot(e.x-V.mouse.wx,e.y-V.mouse.wy)<e.r+80)&&sd<bd){bd=sd;hv=e}}
- if(!hv)for(const e of G.ents){if(!e.alive||e.team===p.team||e.type==='hero'||(!e.seen&&e.type!=='tower'))continue;const d=Math.hypot(e.x-V.mouse.wx,e.y-V.mouse.wy);if(d<e.r+55&&d<bd){bd=d;hv=e}}
- if(mmPoint())hv=null;
+ const hv=pointerTarget();
  V.hover=hv;V.hoverRing.visible=!!hv;if(hv){V.hoverRing.position.set(hv.x,8,hv.y);const s=hv.r+34;V.hoverRing.scale.set(s,1,s)}
  updVitals();
  if(!V.skRing){V.skRing=P(GEO.uring2,basic(0x7fc4ff,.7),0,7,0,scene);V.skRing.visible=false}
@@ -1051,6 +1044,7 @@ function drawOverlay(){
  if(p.recall>0){const w=260,x=V.w/2-w/2,y=V.h*.62;obar(x,y,w,12,1-p.recall/8,'#7fd4ff');c.font='bold 13px sans-serif';c.fillStyle='#fff';c.fillText('回城中 '+p.recall.toFixed(1),V.w/2,y-6)}
  if(G.realm&&p.realm){c.fillStyle='rgba(10,50,40,.3)';c.fillRect(0,0,V.w,V.h);c.fillStyle='#7dffb0';c.font='bold 18px sans-serif';c.fillText('幽冥领域 '+G.realm.t.toFixed(1),V.w/2,64)}
  if(!p.alive){c.fillStyle='rgba(20,0,0,.4)';c.fillRect(0,0,V.w,V.h);c.fillStyle='#fff';c.font='30px sans-serif';c.fillText('阵亡，'+Math.ceil(p.resp)+' 秒后复活',V.w/2,V.h*.4)}
- {const pm=G.paused&&!G.over&&!V.autoP&&$('menu').classList.contains('hidden');$('pauseM').classList.toggle('hidden',!pm);$('pauseBtn').classList.toggle('on',pm)}
- if(G.paused&&!G.over&&V.autoP){c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,0,V.w,V.h);c.fillStyle='#fff';c.font='30px sans-serif';c.fillText('已自动暂停，点一下画面继续',V.w/2,V.h*.4)}
+ const paused=G.paused&&!G.over&&$('menu').classList.contains('hidden');
+ $('pauseM').classList.toggle('hidden',!paused);
+ $('pauseBtn').classList.toggle('on',paused);
 }
