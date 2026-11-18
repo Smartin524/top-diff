@@ -33,25 +33,54 @@ function aiShop(me){const list=heroShoppingList(me);
   if(k>=0&&me.items.length+(me.potions>0?1:0)>=6){sellItem(me,me.items[k]);continue}
   break;}
  if(!me.legacy&&me.lvl<10&&me.potions<1&&!canBuy(me,'potion'))buyItem(me,'potion');}   // 新打法：前期身上没药就带一瓶
-/* ---------- 预演：存下整局状态，按某种打法往后模拟 1.2 秒，看结果，再还原 ---------- */
-const isEnt=v=>v&&(v.type==='hero'||v.type==='minion'||v.type==='tower')&&'hp' in v;
-function cl(v,k){if(Array.isArray(v))return v.map(x=>x&&typeof x==='object'&&!isEnt(x)&&x.constructor===Object?cl(x):x);if(v instanceof Set)return new Set(v);
- if(v&&typeof v==='object'&&v.constructor===Object&&k!=='def'&&!isEnt(v)){const o={};for(const kk in v)o[kk]=cl(v[kk],kk);return o}return v}
-function snapG(){const S={g:{},ents:G.ents.slice(),es:new Map(),delayed:G.delayed.slice(),ds:G.delayed.map(d=>({t:d.t,dead:d.dead,x:d.x,y:d.y,t0:d.t0,_ai:d._ai})),
-  projs:G.projs.slice(),ps:G.projs.map(q=>cl(q)),spawnQ:G.spawnQ.map(q=>({...q})),tl:G.texts.length,fl:G.fxq.length};
- for(const k of ['t','over','ending','result','realm','wave','nextWave','first','announce','amove'])S.g[k]=cl(G[k],k);
- for(const e of new Set([...G.ents,...G.towers,...(G.inner||[])])){const o={};for(const k in e)o[k]=cl(e[k],k);S.es.set(e,o)}return S}
-function restoreG(S){for(const k in S.g)G[k]=cl(S.g[k],k);G.ents=S.ents.slice();G.delayed=S.delayed.slice();S.delayed.forEach((d,i)=>Object.assign(d,S.ds[i]));
- G.projs=S.projs.slice();S.projs.forEach((q,i)=>{for(const k in q)if(!(k in S.ps[i]))delete q[k];Object.assign(q,cl(S.ps[i]))});G.spawnQ=S.spawnQ.map(q=>({...q}));
- G.texts.length=Math.min(G.texts.length,S.tl);G.fxq.length=Math.min(G.fxq.length,S.fl);
- for(const [e,o] of S.es){for(const k in e)if(!(k in o))delete e[k];for(const k in o)e[k]=cl(o[k],k)}}
-const PLANS=new WeakMap(),ROLL={t:-1};   // 预演结果存在英雄对象之外，读档不会冲掉
-function rollout(me,mode){const foe=enemyHero(me),S=snapG(),h0=me.hp,f0=foe.hp,g0=me.gold,fg0=foe.gold;let r;SIM=true;
- try{for(const h of [G.player,G.ai]){h.isPlayer=false;h.thinkT=Math.random()*.06}me.force=mode;
-  for(let i=0;i<24&&!G.over;i++)update(1/20);   // 往后 1.2 秒；对手按电脑自己的思路出招
-  const my=me.alive?me.hp:0,fo=foe.alive?foe.hp:0;
-  r={fd:!foe.alive||!!(G.ending&&foe.hp<=0),md:!me.alive,score:(f0-fo)/foe.maxHp-(h0-my)/me.maxHp+(!foe.alive?2.5:0)-(!me.alive?3:0)+((me.gold-g0)-(foe.gold-fg0))/400}}
- finally{SIM=false;restoreG(S)}return r}
+/* 保存可变对象的字段和原始引用。技能回调可能已捕获英雄、弹道或目标，
+   所以回滚时要恢复同一批对象，包括已从队列移除的对象。 */
+function saveFields(object) {
+ if (Array.isArray(object)) return object.slice();
+ if (object instanceof Map || object instanceof Set) return Array.from(object);
+ return {...object};
+}
+
+function snapshotMatch() {
+ const records = new Map();
+ function visit(object) {
+  if (!object || typeof object !== 'object' || records.has(object)) return;
+  const fields = saveFields(object);
+  records.set(object, fields);
+  if (object instanceof Map) {
+   for (const [key, value] of fields) { visit(key); visit(value); }
+  } else if (Array.isArray(fields)) {
+   for (const value of fields) visit(value);
+  } else {
+   for (const key in fields) {
+    // 英雄配置只读，Three.js 模型由画面层独占。
+    if (key !== 'def' && key !== '_m') visit(fields[key]);
+   }
+  }
+ }
+ visit(G);
+ return records;
+}
+
+function restoreFields(records) {
+ for (const [object, fields] of records) {
+  if (Array.isArray(object)) {
+   object.length = fields.length;
+   for (let i = 0; i < fields.length; i++) object[i] = fields[i];
+  } else if (object instanceof Map) {
+   object.clear();
+   for (const [key, value] of fields) object.set(key, value);
+  } else if (object instanceof Set) {
+   object.clear();
+   for (const value of fields) object.add(value);
+  } else {
+   for (const key in object) if (!Object.hasOwn(fields, key)) delete object[key];
+   Object.assign(object, fields);
+  }
+ }
+}
+
+const PLANS=new WeakMap(),ROLL={t:-1};
 /* ---------- 电脑：对线知识与预演搜索（legacy 为真时走旧打法，评测场用来对比） ---------- */
 // 强势期：各英雄 1~5 级 / 6~10 级 / 11 级以后的相对强度（1 为平均）
 const POWER={rage:[1.25,1.05,.9],bleed:[1.2,1.1,.95],blade:[.95,1.1,1.05],iron:[.9,1.05,1.1],wm:[.85,1,1.25],duel:[.95,1.05,1.15],tryn:[.85,1,1.25],garen:[1.05,1.05,.95],sett:[1.15,1.05,.95]};
@@ -74,15 +103,47 @@ const totalXp=h=>{let s=h.xp;for(let l=1;l<h.lvl;l++)s+=need(l);return s};
 // 候选打法：全力打 / 短换（打 0.7 秒就撤）/ 卡距离 / 后撤，召唤师技能在手且对面血不多时再加一个“梭哈”
 function planOptions(me,foe){const o=AIOFF.tradeplan||!SHORT_TRADE.has(me.kind)?['fight','hold','back']:['fight','trade','hold','back'];/* 短换只给打一套就走的英雄 */if(!AIOFF.allin&&(me.sums[0]<=0||me.sums[1]<=0)&&foe.hp/foe.maxHp<.6&&me.hp/me.maxHp>.3)o.push('allin');return o}
 // 预演：每种打法用同一串随机数（公平比较），看得更远，评分加上经验差和停在对面塔下的风险
-function rollout2(me,mode,seed,steps){const foe=enemyHero(me),S=snapG(),h0=me.hp,f0=foe.hp,g0=me.gold,fg0=foe.gold,x0=totalXp(me),fx0=totalXp(foe),enT=G.towers[1-me.team],R0=Math.random;let r,s=seed;
- Math.random=()=>{s=(s*16807)%2147483647;return s/2147483647};SIM=true;
- try{for(const h of [G.player,G.ai]){h.isPlayer=false;h.thinkT=Math.random()*.06}me.force=mode;me.planT0=G.t;
-  for(let i=0;i<steps&&!G.over;i++)update(1/20);
-  const my=me.alive?me.hp:0,fo=foe.alive?foe.hp:0;
-  let sc=(f0-fo)/foe.maxHp-(h0-my)/me.maxHp+(!foe.alive?2.5:0)-(!me.alive?3:0)+((me.gold-g0)-(foe.gold-fg0))/400+(AIOFF.score?0:((totalXp(me)-x0)-(totalXp(foe)-fx0))/600);
-  if(!AIOFF.score&&me.alive&&enT.alive&&enT.target===me)sc-=.25;
-  r={fd:!foe.alive||!!(G.ending&&foe.hp<=0),md:!me.alive,score:sc}}
- finally{SIM=false;Math.random=R0;restoreG(S)}return r}
+function evaluatePlan(me, mode, batch) {
+ // 不同候选分帧计算，但起点、随机序列和预测时长必须相同。
+ // 只暂存即将回滚的对象；新帧新增的单位和效果不会参与旧局面的预演。
+ const live = new Map();
+ for (const object of batch.start.keys()) live.set(object, saveFields(object));
+ const originalRandom = Math.random;
+ let seed = batch.seed;
+ try {
+  restoreFields(batch.start);
+  SIM = true;
+  Math.random = () => {
+   seed = seed * 16807 % 2147483647;
+   return seed / 2147483647;
+  };
+  const foe = enemyHero(me);
+  const myHp = me.hp, foeHp = foe.hp;
+  const goldLead = me.gold - foe.gold, xpLead = totalXp(me) - totalXp(foe);
+  for (const h of [G.player, G.ai]) {
+   h.isPlayer = false;
+   h.thinkT = Math.random() * .06;
+  }
+  me.force = mode;
+  if (batch.modern) me.planT0 = G.t;
+  for (let step = 0; step < batch.steps && !G.over; step++) update(1/20);
+  const damageDealt = foeHp - (foe.alive ? foe.hp : 0);
+  const damageTaken = myHp - (me.alive ? me.hp : 0);
+  let score = damageDealt / foe.maxHp - damageTaken / me.maxHp
+   + (foe.alive ? 0 : 2.5) - (me.alive ? 0 : 3)
+   + (me.gold - foe.gold - goldLead) / 400;
+  if (batch.modern && !AIOFF.score) {
+   score += (totalXp(me) - totalXp(foe) - xpLead) / 600;
+   const tower = G.towers[1-me.team];
+   if (me.alive && tower.alive && tower.target === me) score -= .25;
+  }
+  return {fd: !foe.alive || !!(G.ending && foe.hp <= 0), md: !me.alive, score};
+ } finally {
+  SIM = false;
+  Math.random = originalRandom;
+  restoreFields(live);
+ }
+}
 // 出装看对手：回血多的先买重伤小件，对法师换魔抗鞋和魔抗装，对暴击英雄出兰顿
 function smartShoppingList(h){const foe=enemyHero(h),core=HERO_BUILD[h.kind],out=[h.kind==='iron'?'dshield':'dblade','potion','boots'];
  const heals=['blade','rage','tryn','iron','sett','duel','bleed'].includes(foe.kind),ap=foe.kind==='iron',crit=foe.kind==='tryn';
@@ -139,10 +200,21 @@ function aiThink(me){const NEW=!me.legacy;
    const q=ptAt(BUSH[i],HW-135);if(Math.hypot(q.x-me.x,q.y-me.y)<560)return q}return null};
  // 预演：交手距离内每 0.45 秒比较三种打法（全力打 / 卡距离不打 / 后撤）
  if(!SIM&&seen&&d<1100&&foe.alive&&!atFountain(me)&&!(me.recall>0)){let PL=PLANS.get(me);if(!PL){PL={q:[],res:{},next:0,best:null,until:0,kill:false};PLANS.set(me,PL)}
-  if(!PL.q.length&&G.t>=PL.next){PL.q=NEW&&!AIOFF.search?planOptions(me,foe):['fight','hold','back'];PL.res={};PL.seed=1+Math.floor(Math.random()*2e9)}
-  if(PL.q.length&&ROLL.t!==G.t){ROLL.t=G.t;const md=PL.q.shift(),t0=performance.now();PL.res[md]=NEW&&!AIOFF.search?rollout2(me,md,PL.seed,PL.slow>G.t||AIOFF.horizon?24:36):rollout(me,md);const cost=performance.now()-t0;   // 同一帧最多预演一次
+  if (PL.batch && G.t - PL.batch.time > .6) { PL.q = []; PL.batch = null; }
+  if (!PL.q.length && G.t >= PL.next) {
+   const modern = NEW && !AIOFF.search;
+   PL.q = modern ? planOptions(me,foe) : ['fight','hold','back'];
+   PL.res = {};
+   PL.batch = {start: snapshotMatch(), seed: 1+Math.floor(Math.random()*2e9),
+    time: G.t, modern, steps: modern && !(PL.slow>G.t || AIOFF.horizon) ? 36 : 24};
+  }
+  if (PL.q.length && ROLL.t !== G.t) {
+   ROLL.t = G.t;
+   const md = PL.q.shift(), t0 = performance.now();
+   PL.res[md] = evaluatePlan(me, md, PL.batch);
+   const cost = performance.now()-t0;
    if(cost>(NEW?9:6))PL.slow=G.t+5;
-   if(!PL.q.length){const R=PL.res;let best='hold',bs=R.hold.score+(NEW&&!AIOFF.patient?.16:.05);   // 补兵为主：打比站着补兵好得多才去换血
+   if(!PL.q.length){PL.batch=null;const R=PL.res;let best='hold',bs=R.hold.score+(NEW&&!AIOFF.patient?.16:.05);   // 补兵为主：打比站着补兵好得多才去换血
     for(const k in R)if(k!=='hold'&&R[k].score>bs){bs=R[k].score;best=k}
     if(!(best==='trade'&&PL.best==='trade'&&G.t-PL.bestAt<1.6))PL.bestAt=G.t;   // 连续选短换时沿用开始时间：打 0.7 秒、撤到 1.6 秒，再开下一轮
     PL.best=best;PL.until=G.t+.6;PL.next=G.t+(PL.slow>G.t?.9:.45);PL.kill=['fight','allin'].some(k=>R[k]&&R[k].fd&&!R[k].md)}}}
