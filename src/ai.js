@@ -92,7 +92,7 @@ var AITEST={noRecall:false,aggro:0};
    farm 正常补刀 / pressure 找机会换血 / allin 找机会击杀 / safe 稳住补塔下刀 / push 推线（对面不在或我方要回城） */
 const INTENT_ORDER={safe:0,farm:1,pressure:2,allin:3,push:1};
 /* AI 可调参数。tools/ai-lab 的自对弈调参会改写下面这一行（保持单行 JSON），每一方也可以用 me.tune 单独覆盖。 */
-const AITUNE=/*AITUNE*/{"lvlW":0.2,"spikeK":1,"raceLead":0.1,"raceBack":0.25,"powerW":0.6,"allinT":0.35,"pressT":0.08,"safeT":0.35,"fightFarm":0.3,"fightPress":0.12,"fightSafe":0.45,"holdFarm":0.05,"shadowD":260,"shadowGap":0.2,"huntT":3.5}/*END*/;
+const AITUNE=/*AITUNE*/{"lvlW":0.2,"spikeK":1.25,"raceLead":0.1,"raceBack":0.25,"powerW":0.6,"allinT":0.35,"pressT":0.08,"safeT":0.35,"fightFarm":0.3,"fightPress":0.12,"fightSafe":0.45,"holdFarm":0.05,"shadowD":260,"shadowGap":0.2,"huntT":3.5}/*END*/;
 const TN=(me,k)=>me.tune&&me.tune[k]!==undefined?me.tune[k]:AITUNE[k];
 const INTENT_HOLD={safe:.08,farm:.05,pressure:0,allin:-.04,push:.05};   // 预演里“卡距离补刀”的额外加分
 const INTENT_FIGHT={safe:.45,farm:.3,pressure:.12,allin:0,push:.3};      // 启发式里不在交战时开打的门槛
