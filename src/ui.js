@@ -275,7 +275,7 @@ function tryBuy(id){const p=G.player,why=canBuy(p,id);
   else{V.shopMsg=ITEMS[id].name+'：金币不足，也买不起任何散件';sfx('no')}}
  else{V.shopMsg=ITEMS[id].name+'：'+why;sfx('no')}
  renderShop();}
-function aimCast(i){const h=G.player,e=enemyHero(h);let t=e.alive&&e.seen&&dist(e,h)<900?e:nearestFoe(h,900,true);castSkill(h,i,t?t.x:h.x+Math.cos(h.face)*200,t?t.y:h.y+Math.sin(h.face)*200)}
+function aimCast(i){const h=G.player,e=enemyHero(h);let t=e.alive&&e.seen&&dist(e,h)<900?e:nearestFoe(h,900,true);requestPlayerSkill(i,t?t.x:h.x+Math.cos(h.face)*200,t?t.y:h.y+Math.sin(h.face)*200)}
 function setW(el,pct){el.style.width=pct+'%'}
 function updHud(){const p=G.player,d=p.def;
  $('plvl').textContent=p.lvl;
