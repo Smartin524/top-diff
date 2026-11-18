@@ -312,7 +312,7 @@ function replayMatch(){
 
 function returnToSelection(){
  G=null;
- V.autoP=false;
+ clearHeldInput();
  $('pauseM').classList.add('hidden');
  $('pauseBtn').classList.remove('on');
  $('end').classList.add('hidden');
@@ -332,8 +332,14 @@ function bindInterface(){
  $('shopBtn').onclick=()=>$('shop').classList.toggle('hidden');$('shopClose').onclick=()=>$('shop').classList.add('hidden');
  $('keysBtn').onclick=()=>{$('keys').classList.toggle('hidden');$('setPanel').classList.add('hidden');$('setBtn').classList.remove('on');$('keysBtn').blur()};
  $('setBtn').onclick=()=>{const o=$('setPanel').classList.toggle('hidden');$('setBtn').classList.toggle('on',!o);$('keys').classList.add('hidden');$('setBtn').blur()};
- $('pauseBtn').onclick=()=>{if(G&&!G.over&&$('menu').classList.contains('hidden')){G.paused=!G.paused;V.autoP=false}$('pauseBtn').blur()};
- $('pmResume').onclick=()=>{G.paused=false;V.autoP=false};
+ $('pauseBtn').onclick=()=>{
+  if(G&&!G.over&&$('menu').classList.contains('hidden')){
+   clearHeldInput();
+   G.paused=!G.paused;
+  }
+  $('pauseBtn').blur();
+ };
+ $('pmResume').onclick=()=>{G.paused=false};
  $('pmRestart').onclick=replayMatch;
  $('pmMenu').onclick=returnToSelection;
  $('keys').onclick=()=>$('keys').classList.add('hidden');$('keys').style.cursor='pointer';

@@ -4,10 +4,9 @@ function startMatch(playerKind,opponentKind,matchMode){
  newGame(playerKind,opponentKind,matchMode);
  resetRender();
  buildHud();
- V.buf=null;
+ clearHeldInput();
  V.stop=0;
  V.shake=0;
- V.autoP=false;
  V.perf={t:0,n:0};
  $('menu').classList.add('hidden');
  $('end').classList.add('hidden');
