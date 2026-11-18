@@ -306,19 +306,37 @@ function updHud(){const p=G.player,d=p.def;
 }
 function playing(){return G&&!G.over&&!G.paused&&$('menu').classList.contains('hidden')}
 
+function replayMatch(){
+ startMatch(G.player.kind,G.ai.kind,G.mode);
+}
+
+function returnToSelection(){
+ G=null;
+ V.autoP=false;
+ $('pauseM').classList.add('hidden');
+ $('pauseBtn').classList.remove('on');
+ $('end').classList.add('hidden');
+ $('shop').classList.add('hidden');
+ $('tip').classList.add('hidden');
+ V.skHover=null;
+ $('menu').classList.remove('hidden');
+}
+
 function bindInterface(){
  buildSelection();
  const group=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>{fn(b);document.querySelectorAll(sel).forEach(x=>x.classList.toggle('sel',x===b))});
  group('.card',b=>{pick=b.dataset.hero;renderSelection();});group('[data-foe]',b=>foePick=b.dataset.foe);group('[data-diff]',b=>diff=+b.dataset.diff);group('[data-mode]',b=>mode=b.dataset.mode);
- $('startBtn').onclick=()=>{start();$('menu').classList.add('hidden');$('shop').classList.remove('hidden')};
- $('againBtn').onclick=()=>{$('end').classList.add('hidden');start();$('menu').classList.remove('hidden')};
+ $('startBtn').onclick=()=>startMatch(pick,foePick,mode);
+ $('againBtn').onclick=replayMatch;
+ $('changeHeroBtn').onclick=returnToSelection;
  $('shopBtn').onclick=()=>$('shop').classList.toggle('hidden');$('shopClose').onclick=()=>$('shop').classList.add('hidden');
  $('keysBtn').onclick=()=>{$('keys').classList.toggle('hidden');$('setPanel').classList.add('hidden');$('setBtn').classList.remove('on');$('keysBtn').blur()};
  $('setBtn').onclick=()=>{const o=$('setPanel').classList.toggle('hidden');$('setBtn').classList.toggle('on',!o);$('keys').classList.add('hidden');$('setBtn').blur()};
  $('pauseBtn').onclick=()=>{if(G&&!G.over&&$('menu').classList.contains('hidden')){G.paused=!G.paused;V.autoP=false}$('pauseBtn').blur()};
  $('pmResume').onclick=()=>{G.paused=false;V.autoP=false};
- $('pmRestart').onclick=()=>{start();$('menu').classList.add('hidden');$('end').classList.add('hidden');$('shop').classList.remove('hidden');G.paused=false;V.autoP=false};   // 同样的英雄和对手，从头开一局
- $('pmMenu').onclick=()=>{start();G.paused=false;V.autoP=false;$('shop').classList.add('hidden');$('menu').classList.remove('hidden')};$('keys').onclick=()=>$('keys').classList.add('hidden');$('keys').style.cursor='pointer';
+ $('pmRestart').onclick=replayMatch;
+ $('pmMenu').onclick=returnToSelection;
+ $('keys').onclick=()=>$('keys').classList.add('hidden');$('keys').style.cursor='pointer';
  $('sndBtn').onclick=()=>{toggleSnd();$('sndBtn').blur()};
  $('vol').value=Math.round(SND.vol*100);$('volV').textContent=$('vol').value+'%';$('vol').oninput=e=>{setVol(e.target.value/100);$('volV').textContent=e.target.value+'%'};$('vol').onchange=e=>{saveOpt('lane_vol',e.target.value);sfx('ui');e.target.blur()};
  $('bri').value=V.bri;setBri(V.bri);$('bri').oninput=e=>setBri(+e.target.value);$('bri').onchange=e=>{saveOpt('lane_bri',e.target.value);e.target.blur()};
