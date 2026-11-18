@@ -100,6 +100,28 @@ function steer(h,x,y){
 const TPOS=[[981,4539],[4318,1105]],IPOS=[[1512,8281],[7943,1569]];
 const FS=[120,TOTAL-120],FOUNT=FS.map(s=>ptAt(s,0)),SPS=[650,TOTAL-650];
 const MIDS=(locate(981,4539).s+locate(4318,1105).s)/2,BUSH=[MIDS-950,MIDS,MIDS+950];
+/* 吃鸡模式：10:00 以两座外塔正中（兵线拐角）为圆心亮起黄色光圈，之后每 75 秒缩一圈：先倒数 45 秒（地上标出下一圈），再用 30 秒收到下一圈。
+   圈外每秒掉最大生命值的一定比例（真实伤害，护盾挡不住），越往后越疼；泉水里不掉。死在圈外算对面拿下一血。 */
+const STORM={start:600,warn:30,hold:45,shrink:30,c:ptAt(MIDS,0),r:[6200,4400,3000,2000,1250,700,320],dps:[.03,.045,.06,.08,.1,.13,.16]};
+function stormAt(t){if(t<STORM.start)return null;
+ const T=t-STORM.start,cyc=STORM.hold+STORM.shrink,R=STORM.r,last=R.length-1,i=Math.floor(T/cyc);
+ if(i>=last)return {r:R[last],next:R[last],phase:last,left:0,shrinking:false,dps:STORM.dps[last]};
+ const u=T-i*cyc,sh=u>STORM.hold,p=sh?(u-STORM.hold)/STORM.shrink:0;
+ return {r:R[i]+(R[i+1]-R[i])*p,next:R[i+1],phase:i,left:sh?cyc-u:STORM.hold-u,shrinking:sh,dps:STORM.dps[i]}}
+const stormD=(x,y)=>Math.hypot(x-STORM.c.x,y-STORM.c.y);
+function stormTick(dt){
+ if(G.t>=STORM.start-STORM.warn&&!G.stormWarned){G.stormWarned=true;say('30 秒后出现缩圈')}
+ const s=G.storm=stormAt(G.t);if(!s)return;
+ const key=s.phase*2+(s.shrinking?1:0);
+ if(G.stormKey!==key){say(G.stormKey===undefined?'缩圈出现，留在黄圈里':s.shrinking?'圈开始缩小':'下一圈已标出');G.stormKey=key;sfx('warn')}
+ for(const h of [G.player,G.ai]){
+  if(!h.alive||h.stasis>0||atFountain(h)||stormD(h.x,h.y)<=s.r){h.stormOut=0;continue}
+  h.stormOut=(h.stormOut||0)+dt;let amt=h.maxHp*s.dps*dt;
+  if(h.ud>0)amt=Math.min(amt,Math.max(0,h.hp-R5([30,50,70],h.ranks[3])));
+  if(!(h.hpLag>h.hp)){h.hpLag=h.hp;h.lagT=.4}
+  h.hp-=amt;h.hurtAt=G.t;h.stormAcc=(h.stormAcc||0)+amt;
+  if((h.stormTx=(h.stormTx||0)-dt)<=0){h.stormTx=.5;text(h,'-'+Math.round(h.stormAcc),'#ffd23c');h.stormAcc=0}
+  if(h.hp<=0){h.stormDeath=true;h.lastHeroDmg=G.t;kill(enemyHero(h),h)}}}
 function bushOf(x,y){const L=locate(x,y);if(L.d>HW||L.off<170)return -1;for(let i=0;i<3;i++)if(Math.abs(L.s-BUSH[i])<280)return i;return -1}
 const DEATH=[6,6,8,8,10,12,16,21,26,30,32,35,37,40,42,45,47,50];
 // 电脑统一用最高智能；以后做难度只调属性数值，不改打法
@@ -113,19 +135,19 @@ const HEROES={
  rage:{name:'雷克顿',mrL:2.05,regenL:0.15,mpRegen:0,mpRegenL:0,hp:660,hpL:111,ad:69,adL:4.15,armor:35,armorL:5.2,mr:28,as:0.665,asL:0.0275,ms:345,range:125,regen:1.6,mp:0,mpL:0,res:'怒气',
   order:[0,2,1,0,0,3,0,2,0,2,3,2,2,1,1,3,1,1],
   skills:[
-   {key:'Q',name:"巨鳄狂袭",cd:[7, 7, 7, 7, 7],desc:'挥砍周围 400 范围，造成 60/90/120/150/180 + 100% 额外攻击力的物理伤害。每命中一个小兵回 2~6 血，命中英雄回 12/20/28/36/44 + 17% 额外攻击力。<b>怒气强化</b>：伤害 90~270 + 140% 额外攻击力，回血三倍'},
-   {key:'W',name:"冷酷捕猎",cd:[16, 14, 12, 10, 8],desc:'重置普攻。下次普攻连击两下，共造成 10/40/70/100/130 + 150% 攻击力，并眩晕 0.75 秒。<b>怒气强化</b>：连击三下，伤害更高，眩晕 1.5 秒'},
-   {key:'E',name:"横冲直撞",cd:[16, 14.5, 13, 11.5, 10],desc:'向鼠标方向冲刺 450，对路径上敌人造成 40/70/100/130/160 + 90% 额外攻击力。命中后 4 秒内可再冲一次。<b>怒气强化第二段</b>：伤害 +50%，并削减目标 25%~35% 护甲 4 秒'},
-   {key:'R',name:"终极统治",cd:[120, 100, 80],desc:'15 秒内体型变大，生命上限 +300/500/700，立刻获得 20 怒气并每秒 +5，每 0.5 秒对身边 375 范围敌人造成 30/75/120 魔法伤害'}],
-  passive:'被动：普攻 +5 怒气（半血以下 +50%），技能命中也攒怒气，脱战 12 秒后流失。怒气满 50 时下一个技能消耗 50 怒气并强化。'},
+   {key:'Q',name:"巨鳄狂袭",cd:[7, 7, 7, 7, 7],desc:'挥砍周围，造成 60~180 + 100% 额外攻击力伤害并回血，命中英雄回得更多。<b>强化</b>：伤害更高，回血三倍'},
+   {key:'W',name:"冷酷捕猎",cd:[16, 14, 12, 10, 8],desc:'重置普攻，下次普攻连击两下并眩晕 0.75 秒。<b>强化</b>：连击三下，眩晕 1.5 秒'},
+   {key:'E',name:"横冲直撞",cd:[16, 14.5, 13, 11.5, 10],desc:'冲刺 450，造成 40~160 + 90% 额外攻击力伤害，命中后 4 秒内可再冲一次。<b>强化第二段</b>：伤害 +50%，削减护甲'},
+   {key:'R',name:"终极统治",cd:[120, 100, 80],desc:'变大 15 秒：生命上限 +300/500/700，持续获得怒气，并灼烧身边敌人'}],
+  passive:'被动：普攻和技能攒怒气，满 50 时下个技能强化。脱战 12 秒后流失。'},
  bleed:{name:'德莱厄斯',mrL:2.05,regenL:0.19,mpRegen:1.32,mpRegenL:0.07,hp:652,hpL:114,ad:64,adL:5.0,armor:37,armorL:5.2,mr:32,as:0.625,asL:0.01,ms:340,range:175,regen:2,mp:263,mpL:58,res:'法力',
   order:[0,1,2,0,0,3,0,2,0,2,3,2,2,1,1,3,1,1],
   skills:[
-   {key:'Q',name:"大杀四方",cd:[9, 7.75, 6.5, 5.25, 4],cost:[25, 30, 35, 40, 45],desc:'蓄力 0.75 秒后挥出一圈。外圈刀刃（240~460）造成 50/80/110/140/170 + 100%~140% 攻击力，命中英雄回复 17% 已损生命并叠一层流血；内圈只有 35% 伤害'},
-   {key:'W',name:"致残打击",cd:[5, 5, 5, 5, 5],cost:[40, 40, 40, 40, 40],desc:'重置普攻。下次普攻额外造成 40%~60% 攻击力，并减速目标 90%，持续 1 秒'},
-   {key:'E',name:"无情铁手",cd:[26, 23.5, 21, 18.5, 16],cost:[70, 60, 50, 40, 30],desc:'把鼠标方向 535 扇形内的敌人拉到身前并减速 40%。被动：无视目标 20%~40% 护甲'},
-   {key:'R',name:"诺克萨斯断头台",cd:[120, 100, 80],cost:[100, 100, 0],desc:'跃向 475 内的敌方英雄，造成 125/250/375 + 75% 额外攻击力的真实伤害，目标每层流血 +20%。击杀则立即刷新'}],
-  passive:'被动：普攻和刀刃命中使敌人流血 5 秒，最多 5 层。敌方英雄叠满 5 层时进入血怒：5 秒内攻击力大幅提高，且每次命中直接叠满。'}
+   {key:'Q',name:"大杀四方",cd:[9, 7.75, 6.5, 5.25, 4],cost:[25, 30, 35, 40, 45],desc:'蓄力 0.75 秒后挥出一圈，外圈刀刃造成 50~170 + 100%~140% 攻击力伤害，命中英雄回血；内圈伤害很低'},
+   {key:'W',name:"致残打击",cd:[5, 5, 5, 5, 5],cost:[40, 40, 40, 40, 40],desc:'重置普攻，下次普攻额外造成 40%~60% 攻击力伤害，减速 90% 1 秒'},
+   {key:'E',name:"无情铁手",cd:[26, 23.5, 21, 18.5, 16],cost:[70, 60, 50, 40, 30],desc:'把前方扇形内的敌人拉到身前，减速 40%。被动：无视 20%~40% 护甲'},
+   {key:'R',name:"诺克萨斯断头台",cd:[120, 100, 80],cost:[100, 100, 0],desc:'跃向敌方英雄，造成 125/250/375 + 75% 额外攻击力真实伤害，每层流血 +20%。击杀则刷新'}],
+  passive:'被动：普攻和刀刃命中叠流血，最多 5 层。对英雄叠满进入血怒，攻击力大幅提高。'}
 };
 const ITEMS={"boots": {"name": "鞋子", "cost": 300, "riotId": "1001", "from": [], "tier": "component", "ms": 25, "boots": 1, "txt": "+25 移速"}, "i1006": {"name": "治疗宝珠", "cost": 300, "riotId": "1006", "from": [], "tier": "component", "txt": "合成组件"}, "belt": {"name": "巨人腰带", "cost": 900, "riotId": "1011", "from": ["ruby"], "tier": "component", "hp": 350, "txt": "+350 生命值"}, "i1018": {"name": "灵巧披风", "cost": 600, "riotId": "1018", "from": [], "tier": "component", "crit": 0.15, "txt": "+15% 暴击率"}, "rod": {"name": "爆裂魔杖", "cost": 850, "riotId": "1026", "from": [], "tier": "component", "ap": 45, "txt": "+45 法强"}, "ruby": {"name": "红水晶", "cost": 400, "riotId": "1028", "from": [], "tier": "component", "hp": 150, "txt": "+150 生命值"}, "cloth": {"name": "布甲", "cost": 300, "riotId": "1029", "from": [], "tier": "component", "armor": 15, "txt": "+15 护甲"}, "chain": {"name": "锁子甲", "cost": 800, "riotId": "1031", "from": ["cloth"], "tier": "component", "armor": 40, "txt": "+40 护甲"}, "i1033": {"name": "抗魔斗篷", "cost": 400, "riotId": "1033", "from": [], "tier": "component", "mr": 20, "txt": "+20 魔抗"}, "sword": {"name": "长剑", "cost": 350, "riotId": "1036", "from": [], "tier": "component", "ad": 10, "txt": "+10 攻击力"}, "pick": {"name": "十字镐", "cost": 875, "riotId": "1037", "from": [], "tier": "component", "ad": 25, "txt": "+25 攻击力"}, "heavy": {"name": "暴风之剑", "cost": 1300, "riotId": "1038", "from": [], "tier": "component", "ad": 40, "txt": "+40 攻击力"}, "i1042": {"name": "短剑", "cost": 250, "riotId": "1042", "from": [], "tier": "component", "atkSpeed": 0.1, "txt": "+10% 攻速"}, "i1043": {"name": "反曲之弓", "cost": 700, "riotId": "1043", "from": ["i1042"], "tier": "component", "atkSpeed": 0.15, "txt": "+15% 攻速"}, "tome": {"name": "增幅典籍", "cost": 400, "riotId": "1052", "from": [], "tier": "component", "ap": 20, "txt": "+20 法强"}, "i1053": {"name": "吸血鬼节杖", "cost": 900, "riotId": "1053", "from": ["sword"], "tier": "component", "ad": 15, "vamp": 0.07, "txt": "+15 攻击力，+7% 吸血"}, "dshield": {"name": "多兰之盾", "cost": 450, "riotId": "1054", "from": [], "tier": "component", "hp": 110, "starter": 1, "regen": 0.8, "minion": 5, "recov": 1, "txt": "+110 生命值，持续回血，承伤后恢复，打小兵 +5"}, "dblade": {"name": "多兰之刃", "cost": 450, "riotId": "1055", "from": [], "tier": "component", "hp": 80, "ad": 10, "starter": 1, "txt": "+80 生命值，+10 攻击力"}, "dring": {"name": "多兰之戒", "cost": 400, "riotId": "1056", "from": [], "tier": "component", "hp": 90, "ap": 18, "starter": 1, "regen": 0.8, "txt": "+90 生命值，+18 法强，每秒回复 0.8 生命（无蓝英雄同样生效）"}, "i1057": {"name": "负极斗篷", "cost": 850, "riotId": "1057", "from": ["i1033"], "tier": "component", "mr": 45, "txt": "+45 魔抗"}, "i1058": {"name": "无用大棒", "cost": 1200, "riotId": "1058", "from": [], "tier": "component", "ap": 65, "txt": "+65 法强"}, "potion": {"name": "生命药水", "cost": 50, "riotId": "2003", "from": [], "tier": "component", "consum": true, "txt": "15 秒回复 120 生命，按 1 使用"}, "i2019": {"name": "钢铁印章", "cost": 1100, "riotId": "2019", "from": ["cloth", "sword", "cloth"], "tier": "component", "armor": 30, "ad": 15, "txt": "+30 护甲，+15 攻击力"}, "i2021": {"name": "掘道钻头", "cost": 1150, "riotId": "2021", "from": ["sword", "ruby"], "tier": "component", "hp": 250, "ad": 15, "txt": "+250 生命值，+15 攻击力"}, "i2022": {"name": "荧尘", "cost": 250, "riotId": "2022", "from": [], "tier": "component", "haste": 5.0, "txt": "+5 技能急速"}, "i2420": {"name": "探索者的护臂", "cost": 1600, "riotId": "2420", "from": ["tome", "cloth", "tome"], "tier": "component", "ap": 40, "armor": 25, "txt": "+40 法强，+25 护甲"}, "i2508": {"name": "命定灰烬", "cost": 900, "riotId": "2508", "from": ["tome"], "tier": "component", "ap": 30, "txt": "+30 法强"}, "i3006": {"name": "狂战士胫甲", "cost": 1100, "riotId": "3006", "from": ["boots", "i1042", "i1042"], "tier": "component", "ms": 45, "atkSpeed": 0.3, "boots": 2, "txt": "+45 移速，+30% 攻速"}, "i3031": {"name": "无尽之刃", "cost": 3500, "riotId": "3031", "from": ["heavy", "pick", "i1018"], "tier": "legendary", "crit": 0.25, "ad": 75, "txt": "+25% 暴击率，+75 攻击力"}, "i3033": {"name": "凡性的提醒", "cost": 3000, "riotId": "3033", "from": ["i3123", "i3035", "i1018"], "tier": "legendary", "crit": 0.25, "ad": 35, "txt": "+25% 暴击率，+35 攻击力"}, "i3035": {"name": "最后的轻语", "cost": 1450, "riotId": "3035", "from": ["sword", "sword"], "tier": "component", "ad": 20, "txt": "+20 攻击力"}, "i3044": {"name": "净蚀", "cost": 1100, "riotId": "3044", "from": ["ruby", "sword"], "tier": "component", "hp": 200, "ad": 15, "txt": "+200 生命值，+15 攻击力"}, "i3046": {"name": "幻影之舞", "cost": 2650, "riotId": "3046", "from": ["i1042", "i3086", "i1042"], "tier": "legendary", "crit": 0.25, "atkSpeed": 0.65, "movePct": 0.1, "txt": "+25% 暴击率，+65% 攻速，+10% 移速"}, "boots2": {"name": "铁板靴", "cost": 1200, "riotId": "3047", "from": ["boots", "cloth"], "tier": "component", "ms": 45, "armor": 25, "boots": 2, "txt": "+45 移速，+25 护甲"}, "i3051": {"name": "缚炉之斧", "cost": 1200, "riotId": "3051", "from": ["sword", "i1042", "sword"], "tier": "component", "ad": 20, "atkSpeed": 0.2, "txt": "+20 攻击力，+20% 攻速"}, "i3053": {"name": "斯特拉克的挑战护手", "cost": 3200, "riotId": "3053", "from": ["pick", "i2021", "ruby"], "tier": "legendary", "hp": 400, "txt": "+400 生命值"}, "i3057": {"name": "耀光", "cost": 900, "riotId": "3057", "from": ["i2022"], "tier": "component", "haste": 10.0, "txt": "+10 技能急速"}, "i3065": {"name": "振奋盔甲", "cost": 2700, "riotId": "3065", "from": ["i3211", "i3067"], "tier": "legendary", "mr": 50, "hp": 400, "haste": 10.0, "txt": "+50 魔抗，+400 生命值，+10 技能急速"}, "i3066": {"name": "带翼的月板甲", "cost": 800, "riotId": "3066", "from": ["ruby"], "tier": "component", "hp": 200, "movePct": 0.04, "txt": "+200 生命值，+4% 移速"}, "i3067": {"name": "燃烧宝石", "cost": 800, "riotId": "3067", "from": ["ruby", "i2022"], "tier": "component", "hp": 200, "haste": 10.0, "txt": "+200 生命值，+10 技能急速"}, "i3068": {"name": "日炎圣盾", "cost": 2800, "riotId": "3068", "from": ["i6660", "chain", "ruby"], "tier": "legendary", "hp": 350, "armor": 50, "haste": 10.0, "txt": "+350 生命值，+50 护甲，+10 技能急速"}, "i3071": {"name": "黑色切割者", "cost": 3000, "riotId": "3071", "from": ["i3044", "i3067", "pick"], "tier": "legendary", "hp": 400, "ad": 45, "haste": 20.0, "txt": "+400 生命值，+45 攻击力，+20 技能急速"}, "i3074": {"name": "贪欲九头蛇", "cost": 3300, "riotId": "3074", "from": ["i3077", "i1053", "i3133"], "tier": "legendary", "ad": 65, "vamp": 0.12, "haste": 15.0, "txt": "+65 攻击力，+12% 吸血，+15 技能急速"}, "i3075": {"name": "荆棘之甲", "cost": 2450, "riotId": "3075", "from": ["i3076", "chain", "ruby"], "tier": "legendary", "hp": 150, "armor": 75, "txt": "+150 生命值，+75 护甲"}, "i3076": {"name": "棘刺背心", "cost": 800, "riotId": "3076", "from": ["cloth", "cloth"], "tier": "component", "armor": 30, "txt": "+30 护甲"}, "i3077": {"name": "提亚马特", "cost": 1200, "riotId": "3077", "from": ["sword", "sword"], "tier": "component", "ad": 25, "txt": "+25 攻击力"}, "i3078": {"name": "三相之力", "cost": 3333, "riotId": "3078", "from": ["i3057", "i3044", "i3051"], "tier": "legendary", "hp": 333, "ad": 36, "atkSpeed": 0.3, "haste": 15.0, "txt": "+333 生命值，+36 攻击力，+30% 攻速，+15 技能急速"}, "i3082": {"name": "守望者铠甲", "cost": 1000, "riotId": "3082", "from": ["cloth", "cloth"], "tier": "component", "armor": 40, "txt": "+40 护甲"}, "i3083": {"name": "狂徒铠甲", "cost": 3100, "riotId": "3083", "from": ["belt", "belt", "i3801"], "tier": "legendary", "hp": 1000, "txt": "+1000 生命值"}, "i3086": {"name": "狂热", "cost": 1200, "riotId": "3086", "from": ["i1018", "i1042"], "tier": "component", "crit": 0.15, "atkSpeed": 0.15, "movePct": 0.04, "txt": "+15% 暴击率，+15% 攻速，+4% 移速"}, "i3108": {"name": "恶魔法典", "cost": 850, "riotId": "3108", "from": ["tome", "i2022"], "tier": "component", "ap": 25, "haste": 10.0, "txt": "+25 法强，+10 技能急速"}, "i3111": {"name": "水银之靴", "cost": 1250, "riotId": "3111", "from": ["boots", "i1033"], "tier": "component", "mr": 20, "ms": 45, "boots": 2, "txt": "+20 魔抗，+45 移速"}, "i3115": {"name": "纳什之牙", "cost": 2900, "riotId": "3115", "from": ["i1043", "rod", "i3108"], "tier": "legendary", "ap": 80, "atkSpeed": 0.5, "haste": 15.0, "txt": "+80 法强，+50% 攻速，+15 技能急速"}, "i3116": {"name": "瑞莱的冰晶节杖", "cost": 2600, "riotId": "3116", "from": ["rod", "belt", "tome"], "tier": "legendary", "hp": 400, "ap": 65, "txt": "+400 生命值，+65 法强"}, "i3123": {"name": "死刑宣告", "cost": 800, "riotId": "3123", "from": ["sword"], "tier": "component", "ad": 15, "txt": "+15 攻击力"}, "i3133": {"name": "考尔菲德的战锤", "cost": 1050, "riotId": "3133", "from": ["sword", "i2022", "sword"], "tier": "component", "ad": 20, "haste": 10.0, "txt": "+20 攻击力，+10 技能急速"}, "i3143": {"name": "兰顿之兆", "cost": 2700, "riotId": "3143", "from": ["i3082", "belt"], "tier": "legendary", "hp": 350, "armor": 75, "txt": "+350 生命值，+75 护甲"}, "i3147": {"name": "幽魂面具", "cost": 1300, "riotId": "3147", "from": ["tome", "ruby"], "tier": "component", "hp": 200, "ap": 30, "txt": "+200 生命值，+30 法强"}, "i3153": {"name": "破败王者之刃", "cost": 3200, "riotId": "3153", "from": ["i1053", "i1043", "pick"], "tier": "legendary", "ad": 40, "atkSpeed": 0.25, "vamp": 0.1, "txt": "+40 攻击力，+25% 攻速，+10% 吸血"}, "i3157": {"name": "中娅沙漏", "cost": 3250, "riotId": "3157", "from": ["i1058", "i2420"], "tier": "legendary", "ap": 105, "armor": 50, "txt": "+105 法强，+50 护甲"}, "i3158": {"name": "明朗之靴", "cost": 900, "riotId": "3158", "from": ["boots", "i2022"], "tier": "component", "ms": 45, "haste": 10.0, "boots": 2, "txt": "+45 移速，+10 技能急速"}, "i3211": {"name": "幽魂斗篷", "cost": 1250, "riotId": "3211", "from": ["ruby", "i1033", "i1006"], "tier": "component", "mr": 35, "hp": 200, "txt": "+35 魔抗，+200 生命值"}, "i3742": {"name": "亡者的板甲", "cost": 2900, "riotId": "3742", "from": ["i3066", "ruby", "chain"], "tier": "legendary", "hp": 350, "armor": 55, "movePct": 0.04, "txt": "+350 生命值，+55 护甲，+4% 移速"}, "i3748": {"name": "巨型九头蛇", "cost": 3300, "riotId": "3748", "from": ["i3077", "i2021", "belt"], "tier": "legendary", "hp": 600, "ad": 40, "txt": "+600 生命值，+40 攻击力"}, "i3801": {"name": "晶体护腕", "cost": 800, "riotId": "3801", "from": ["ruby", "i1006"], "tier": "component", "hp": 200, "txt": "+200 生命值"}, "i4401": {"name": "自然之力", "cost": 2800, "riotId": "4401", "from": ["i1057", "ruby", "i3066"], "tier": "legendary", "mr": 55, "hp": 400, "movePct": 0.04, "txt": "+55 魔抗，+400 生命值，+4% 移速"}, "i4633": {"name": "裂隙制造者", "cost": 3100, "riotId": "4633", "from": ["i3147", "i3108"], "tier": "legendary", "hp": 350, "ap": 70, "haste": 15.0, "txt": "+350 生命值，+70 法强，+15 技能急速"}, "i6333": {"name": "死亡之舞", "cost": 3300, "riotId": "6333", "from": ["i2019", "pick", "i3133"], "tier": "legendary", "armor": 50, "ad": 60, "haste": 15.0, "txt": "+50 护甲，+60 攻击力，+15 技能急速"}, "i6610": {"name": "焚天", "cost": 3100, "riotId": "6610", "from": ["i2021", "i3133"], "tier": "legendary", "hp": 400, "ad": 40, "haste": 10.0, "txt": "+400 生命值，+40 攻击力，+10 技能急速"}, "i6631": {"name": "挺进破坏者", "cost": 3300, "riotId": "6631", "from": ["i3077", "i3044", "i1042"], "tier": "legendary", "hp": 450, "ad": 40, "atkSpeed": 0.25, "txt": "+450 生命值，+40 攻击力，+25% 攻速"}, "i6653": {"name": "兰德里的折磨", "cost": 3000, "riotId": "6653", "from": ["i3147", "i2508"], "tier": "legendary", "hp": 300, "ap": 60, "txt": "+300 生命值，+60 法强"}, "i6660": {"name": "斑比的熔渣", "cost": 900, "riotId": "6660", "from": ["ruby", "i2022"], "tier": "component", "hp": 150, "haste": 5.0, "txt": "+150 生命值，+5 技能急速"}, "i6665": {"name": "千变者贾修", "cost": 3200, "riotId": "6665", "from": ["belt", "chain", "i1057"], "tier": "legendary", "mr": 45, "hp": 350, "armor": 45, "txt": "+45 魔抗，+350 生命值，+45 护甲"}};
 /* Equipment rules: every advertised local effect has one owner here.
@@ -251,59 +273,59 @@ Object.assign(HEROES,{
  blade:{name:'亚托克斯',mrL:2.05,regenL:0.1,mpRegen:0,mpRegenL:0,hp:650,hpL:114,ad:60,adL:5.0,armor:38,armorL:4.8,mr:32,as:0.651,asL:0.025,ms:345,range:175,regen:0.6,mp:0,mpL:0,res:'嗜血',
   order:[0,2,1,0,0,3,0,2,0,2,3,2,2,1,1,3,1,1],
   skills:[
-   {key:'Q',name:"暗裔利刃",cd:[14, 12, 10, 8, 6],desc:'可连放三次，每次 0.6 秒出手：直线 → 扇形 → 身前圆形。造成 10/25/40/55/70 + 60%~90% 攻击力，第二、三段 +25%/+50%。打中<b>甜区</b>（直线末端、扇形外缘、圆心）伤害 +75% 并击飞。对小兵 55%'},
-   {key:'W',name:"恶火束链",cd:[18, 16.5, 15, 13.5, 12],desc:'0.25 秒后向前甩出锁链，范围是近窄远宽的梯形（长 825），命中最近的敌人：30/40/50/60/70 + 40% 攻击力魔法伤害并减速 25%~35%。1.5 秒后目标若还在圈内，会被拽回圈心并再受一次伤害'},
-   {key:'E',name:"暗影冲决",cd:[9, 8, 7, 6, 5],desc:'朝鼠标方向冲刺最多 300 并重置普攻，可在 Q 出手前使用来调整位置。被动：对英雄造成伤害时回复其 16% + 每 100 最大生命增加 1.3% 的比例'},
-   {key:'R',name:"大灭",cd:[120, 100, 80],desc:'10 秒内攻击力 +20/30/40%，自身治疗效果 +50/75/100%，并获得会逐渐衰减的移速加成；参与击杀英雄延长 5 秒，最多剩余 10 秒'}],
-  passive:'被动：每隔 22~10 秒，下一次普攻射程 +50，附带目标最大生命 4%~10% 的额外伤害并等量回血。技能或普攻命中英雄缩短 2 秒，甜区命中缩短 4 秒。'},
+   {key:'Q',name:"暗裔利刃",cd:[14, 12, 10, 8, 6],desc:'可连放三次：直线 → 扇形 → 圆形，伤害逐段提升。打中<b>甜区</b>伤害 +75% 并击飞'},
+   {key:'W',name:"恶火束链",cd:[18, 16.5, 15, 13.5, 12],desc:'甩出锁链，命中造成魔法伤害并减速；1.5 秒后目标还在范围内会被拽回'},
+   {key:'E',name:"暗影冲决",cd:[9, 8, 7, 6, 5],desc:'冲刺 300 并重置普攻。被动：对英雄造成伤害时回血'},
+   {key:'R',name:"大灭",cd:[120, 100, 80],desc:'10 秒内攻击力 +20/30/40%、治疗效果提升并加速；参与击杀延长 5 秒'}],
+  passive:'被动：每隔 22~10 秒强化下一次普攻：射程 +50，附带目标 4%~10% 最大生命伤害并回血。命中英雄缩短冷却。'},
  iron:{name:'莫德凯撒',mrL:2.05,regenL:0.15,mpRegen:0,mpRegenL:0,hp:645,hpL:104,ad:61,adL:4.0,armor:37,armorL:4.2,mr:32,as:0.625,asL:0.01,ms:335,range:175,regen:1,mp:0,mpL:0,res:'护盾储备',
   order:[0,2,1,0,0,3,0,2,0,2,3,2,2,1,1,3,1,1],
   skills:[
-   {key:'Q',name:"破灭之锤",cd:[8, 7, 6, 5, 4],desc:'0.5 秒后向前砸下，造成 80/115/150/185/220 + 10 级起每级 7 + 120% 额外攻击力 + 70% 法强的魔法伤害。只砸中一个敌人时伤害 +30%~50%'},
-   {key:'W',name:"不坏之身",cd:[12, 11, 10, 9, 8],desc:'把造成伤害的 45%、承受伤害的 7.5% 存为护盾储备（最多 30% 最大生命）。施放后获得等量护盾 5 秒；再按一次，把剩余护盾的 35%~45% 转成治疗'},
-   {key:'E',name:"断魂一扼",cd:[16, 14, 12, 10, 8],desc:'把前方 700 范围内的敌人向自己拉近，造成 60/80/100/120/140 + 60% 法强的魔法伤害。被动：5%~15% 法术穿透'},
-   {key:'R',name:"轮回绝境",cd:[120, 110, 100],desc:'把 650 内的敌方英雄拖进幽冥 7 秒：期间双方不受小兵和防御塔影响，并偷取对方 10% 的攻击、双抗和生命'}],
-  passive:'被动：普攻或技能命中英雄三次后进入黑暗升腾 5 秒：普攻附带 40% 法强的魔法伤害；每秒对身边 375 范围敌人造成 5 + 30% 法强 + 目标最大生命 1%~5% 的魔法伤害，并加移速。继续命中会刷新。'}});
+   {key:'Q',name:"破灭之锤",cd:[8, 7, 6, 5, 4],desc:'0.5 秒后向前砸下，造成 80~220 + 120% 额外攻击力 + 70% 法强魔法伤害；只砸中一个敌人时伤害 +30%~50%'},
+   {key:'W',name:"不坏之身",cd:[12, 11, 10, 9, 8],desc:'储存造成和承受的伤害，施放后转为护盾；再按一次把剩余护盾转为治疗'},
+   {key:'E',name:"断魂一扼",cd:[16, 14, 12, 10, 8],desc:'把前方敌人拉近，造成 60~140 + 60% 法强魔法伤害。被动：5%~15% 法术穿透'},
+   {key:'R',name:"轮回绝境",cd:[120, 110, 100],desc:'把敌方英雄拖进幽冥单挑 7 秒，并偷取其 10% 属性'}],
+  passive:'被动：命中英雄三次后进入黑暗升腾 5 秒：普攻附带魔法伤害，持续伤害身边敌人并加速。'}});
 Object.assign(HEROES,{
  wm:{name:'贾克斯',mrL:2.05,regenL:0.11,mpRegen:1.64,mpRegenL:0.14,hp:650,hpL:103,ad:68,adL:4.25,armor:36,armorL:4.2,mr:32,as:0.638,asL:0.034,ms:350,range:125,regen:1.7,mp:339,mpL:52,res:'法力',
   order:[2,1,0,1,1,3,1,0,1,0,3,0,0,2,2,3,2,2],
   skills:[
-   {key:'Q',name:"跳斩",cd:[8, 7.5, 7, 6.5, 6],cost:[50, 50, 50, 50, 50],desc:'跳向鼠标附近 700 内的敌方单位，造成 65/105/145/185/225 + 100% 额外攻击力的物理伤害。带着蓄力跳会一起打出蓄力伤害'},
-   {key:'W',name:"蓄力一击",cd:[7, 6, 5, 4, 3],cost:[30, 30, 30, 30, 30],desc:'重置普攻。10 秒内下一次普攻或跃击额外造成 50/85/120/155/190 + 60% 法强的魔法伤害，普攻射程 +50'},
-   {key:'E',name:"反击风暴",cd:[17, 15, 13, 11, 9],cost:[50, 60, 70, 80, 90],desc:'2 秒内闪避英雄和小兵的普攻，受到的英雄范围技能伤害 -25%（不抵挡防御塔）。1 秒后可再按提前结束。结束时眩晕身边 375 内敌人 1 秒，造成 40/70/100/130/160 + 目标 4% 最大生命的魔法伤害，每闪避一次 +20%，最多翻倍'},
-   {key:'R',name:"武器大师",cd:[110, 100, 90],cost:[100, 100, 100],desc:'被动：每第三次普攻额外造成 75/130/185 + 60% 法强的魔法伤害。主动：对身边 375 内敌人造成 100/175/250 + 100% 法强的魔法伤害。命中英雄后获得 8 秒双抗，护甲 +45/60/75 + 40% 额外攻击力，魔抗为其 60%；期间每第二次普攻触发被动'}],
-  passive:'被动：每次普攻叠一层攻速，最多 8 层，每层 +5%~12.5%（随等级）。2.5 秒不攻击清空。'},
+   {key:'Q',name:"跳斩",cd:[8, 7.5, 7, 6.5, 6],cost:[50, 50, 50, 50, 50],desc:'跳向 700 内的敌方单位，造成 65~225 + 100% 额外攻击力伤害'},
+   {key:'W',name:"蓄力一击",cd:[7, 6, 5, 4, 3],cost:[30, 30, 30, 30, 30],desc:'重置普攻，下次普攻或跳斩附带 50~190 + 60% 法强魔法伤害'},
+   {key:'E',name:"反击风暴",cd:[17, 15, 13, 11, 9],cost:[50, 60, 70, 80, 90],desc:'2 秒内闪避普攻、减免范围技能伤害，结束时眩晕身边敌人 1 秒；每闪避一次伤害 +20%。可再按提前结束'},
+   {key:'R',name:"武器大师",cd:[110, 100, 90],cost:[100, 100, 100],desc:'被动：每第三次普攻附带魔法伤害。主动：伤害身边敌人；命中英雄后 8 秒内获得双抗，被动改为每两次普攻触发'}],
+  passive:'被动：每次普攻叠一层攻速，最多 8 层，2.5 秒不攻击清空。'},
  duel:{name:'菲奥娜',mrL:2.05,regenL:0.11,mpRegen:1.6,mpRegenL:0.14,hp:620,hpL:105,ad:66,adL:3.3,armor:33,armorL:4.7,mr:32,as:0.69,asL:0.032,ms:345,range:150,regen:1.7,mp:300,mpL:60,res:'法力',
   order:[0,2,1,0,0,3,0,2,0,2,3,2,2,1,1,3,1,1],
   skills:[
-   {key:'Q',name:"破空斩",cd:[13, 11.25, 9.5, 7.75, 6],cost:[20, 20, 20, 20, 20],desc:'向鼠标方向突进 400，刺击落点附近的敌人（优先英雄），造成 70/80/90/100/110 + 90%~110% 额外攻击力的物理伤害，可以打出要害。命中后冷却减半'},
-   {key:'W',name:"劳伦特心眼刀",cd:[24, 22, 20, 18, 16],cost:[50, 50, 50, 50, 50],desc:'0.75 秒内格挡所有伤害和控制，然后朝鼠标方向刺出 750，对第一个敌方英雄造成 110/150/190/230/270 魔法伤害并减速 50%。若格挡到了控制，改为眩晕 2 秒'},
-   {key:'E',name:"夺命连刺",cd:[11, 10, 9, 8, 7],cost:[40, 40, 40, 40, 40],desc:'重置普攻，接下来两次普攻攻速 +50%~90%：第一下减速 30%，第二下必定暴击，造成 160%~200% 伤害'},
-   {key:'R',name:"无双挑战",cd:[110, 90, 70],cost:[100, 100, 100],desc:'对 500 内的敌方英雄标出四个方向的要害，持续 8 秒。全部击破，或击破至少一个后目标阵亡，原地生成 5 秒的胜利领域，每秒回复 80/105/130 + 70% 额外攻击力'}],
-  passive:'被动：敌方英雄身边会出现一个方向的要害（地上的蓝色弧）。从那个方向普攻或突刺命中，造成目标 3% 最大生命（每 100 额外攻击力 +4%）的真实伤害、回血并加速；15 秒后或击破后换一个方向。'}});
+   {key:'Q',name:"破空斩",cd:[13, 11.25, 9.5, 7.75, 6],cost:[20, 20, 20, 20, 20],desc:'突进 400 并刺击附近敌人，造成 70~110 + 90%~110% 额外攻击力伤害，可以打要害。命中后冷却减半'},
+   {key:'W',name:"劳伦特心眼刀",cd:[24, 22, 20, 18, 16],cost:[50, 50, 50, 50, 50],desc:'0.75 秒内格挡所有伤害和控制，然后向前刺出，造成魔法伤害并减速 50%；格挡到控制则改为眩晕 2 秒'},
+   {key:'E',name:"夺命连刺",cd:[11, 10, 9, 8, 7],cost:[40, 40, 40, 40, 40],desc:'重置普攻，接下来两次普攻加攻速：第一下减速，第二下必定暴击'},
+   {key:'R',name:"无双挑战",cd:[110, 90, 70],cost:[100, 100, 100],desc:'标出敌方英雄四个方向的要害，持续 8 秒。全部击破或击杀后生成胜利领域，持续回血'}],
+  passive:'被动：敌方英雄身上会出现一个方向的要害，从该方向命中造成目标 3% 最大生命真实伤害，回血并加速。'}});
 Object.assign(HEROES,{tryn:{name:'泰达米尔',mrL:2.05,regenL:0.18,mpRegen:0,mpRegenL:0,hp:696,hpL:108,ad:66,adL:4.5,armor:33,armorL:4.8,mr:32,as:0.67,asL:0.034,ms:345,range:175,regen:1.7,mp:0,mpL:0,res:'狂怒',
   order:[0,2,1,0,0,3,0,2,0,2,3,2,2,1,1,3,1,1],
   skills:[
-   {key:'Q',name:"嗜血杀戮",cd:[12, 12, 12, 12, 12],desc:'被动：每损失 1% 生命 +0.22/0.39/0.56/0.72/0.89 攻击力，最多 +20/35/50/65/80。主动：消耗全部狂怒回血，至少 30/40/50/60/70，每点狂怒再 +0.5/0.95/1.4/1.85/2.3，最多 80/135/190/245/300。冲刺途中也能放'},
-   {key:'W',name:"蔑视",cd:[14, 14, 14, 14, 14],desc:'0.3 秒后怒吼，850 内的敌方英雄攻击力 -20/35/50/65/80，持续 4 秒；背对你的英雄还会被减速 30%~50%'},
-   {key:'E',name:"旋风斩",cd:[12, 11, 10, 9, 8],desc:'旋转着冲向鼠标方向 660，对路径上 225 范围内的敌人造成 80/120/160/200/240 + 100% 额外攻击力的物理伤害。每次暴击缩短冷却 0.75 秒，对英雄暴击缩短 1.5 秒'},
-   {key:'R',name:"无尽怒火",cd:[120, 100, 80],desc:'立刻获得 50/75/100 狂怒，5 秒内生命不会低于 30/50/70。被眩晕时也能放'}],
-  passive:'被动：普攻 +5 狂怒，暴击 +10，击杀 +10。每点狂怒 +0.5% 暴击率（满 100 点为 50%），暴击造成 200% 伤害。8 秒没有交战后每秒流失 5 点。'}});
+   {key:'Q',name:"嗜血杀戮",cd:[12, 12, 12, 12, 12],desc:'被动：损失生命越多攻击力越高。主动：消耗全部狂怒回血'},
+   {key:'W',name:"蔑视",cd:[14, 14, 14, 14, 14],desc:'850 内敌方英雄攻击力降低 4 秒，背对你的还会被减速'},
+   {key:'E',name:"旋风斩",cd:[12, 11, 10, 9, 8],desc:'旋转冲刺 660，造成 80~240 + 100% 额外攻击力伤害。暴击缩短冷却'},
+   {key:'R',name:"无尽怒火",cd:[120, 100, 80],desc:'获得 50/75/100 狂怒，5 秒内不会死亡。被眩晕时也能放'}],
+  passive:'被动：普攻、暴击和击杀攒狂怒，每点 +0.5% 暴击率。脱战 8 秒后流失。'}});
 Object.assign(HEROES,{garen:{name:'盖伦',mrL:1.55,regenL:0.1,mpRegen:0,mpRegenL:0,hp:690,hpL:98,ad:69,adL:4.5,armor:38,armorL:4.2,mr:32,as:0.625,asL:0.0365,ms:340,range:175,regen:1.6,mp:0,mpL:0,res:'坚韧',
  order:[2,0,1,2,2,3,2,0,2,0,3,0,0,1,1,3,1,1],
  skills:[
- {key:'Q',name:"致命打击",cd:[8, 8, 8, 8, 8],desc:'解除减速并获得 35% 移速，持续 1.4/1.95/2.5/3.05/3.6 秒。4.5 秒内下一次普攻额外造成 30/60/90/120/150 + 50% 攻击力的物理伤害，沉默 1.5 秒。重置普攻'},
- {key:'W',name:"勇气",cd:[22, 19.5, 17, 14.5, 12],desc:'获得 0.75 秒护盾（65/85/105/125/145 + 18% 额外生命）和 60% 韧性，受到的非真实伤害降低 25%~41%，持续 4 秒。被动：每击杀一个单位获得 0.2 双抗，最多 30'},
- {key:'E',name:"审判",cd:[9, 8.25, 7.5, 6.75, 6],desc:'旋转 3 秒，可移动但不能普攻。至少命中 7 次，每次造成 4/7/10/13/16 + 40%~52% 攻击力的物理伤害；攻速增加转数。同一目标被命中 6 次后削减 25% 护甲 6 秒；最近目标额外承受 25% 伤害。再次施放结束'},
- {key:'R',name:"德玛西亚正义",cd:[120, 100, 80],desc:'举剑 0.45 秒后对 400 范围内敌方英雄造成 125/200/275 + 25%/30%/35% 已损生命的真实伤害'}],
- passive:'坚韧：8 秒未受到敌方英雄或防御塔伤害后，每 5 秒回复 1.5%~10.1% 最大生命（随等级变化）。'}});
+ {key:'Q',name:"致命打击",cd:[8, 8, 8, 8, 8],desc:'解除减速并加速。下一次普攻额外造成 30~150 + 50% 攻击力伤害，沉默 1.5 秒'},
+ {key:'W',name:"勇气",cd:[22, 19.5, 17, 14.5, 12],desc:'4 秒内减伤 25%~41%，并获得短暂护盾和韧性。被动：击杀单位叠加双抗'},
+ {key:'E',name:"审判",cd:[9, 8.25, 7.5, 6.75, 6],desc:'旋转 3 秒，可移动，持续伤害周围敌人；同一目标命中 6 次后削减其 25% 护甲。再按结束'},
+ {key:'R',name:"德玛西亚正义",cd:[120, 100, 80],desc:'对 400 内敌方英雄造成 125/200/275 + 已损生命 25%/30%/35% 的真实伤害'}],
+ passive:'坚韧：8 秒未受到英雄或防御塔伤害后，持续回复生命。'}});
 Object.assign(HEROES,{sett:{name:'瑟提',mrL:2.05,regenL:0.1,mpRegen:0,mpRegenL:0,hp:670,hpL:114,ad:60,adL:4.0,armor:33,armorL:4.7,mr:28,as:0.625,asL:0.0175,ms:340,range:125,regen:1.4,mp:0,mpL:0,res:'豪意',
  order:[0,2,1,0,0,3,0,1,0,1,3,1,1,2,2,3,2,2],
- skills:[{key:'Q',name:"屈人之威",cd:[9, 8, 7, 6, 5],desc:'朝敌方英雄移动时获得 1.5 秒 30% 移速，并重置普攻。4 秒内两次普攻额外造成 10~50 + 目标最大生命的 1%（每 100 总攻击力再增加 1%~3%）物理伤害'},
- {key:'W',name:"蓄意轰拳",cd:[18, 16.5, 15, 13.5, 12],desc:'消耗全部豪意，获得等量护盾 3 秒。蓄力 0.75 秒后打出 790 长、远端宽 805 的梯形重拳：80~160 + 豪意的 25%（每 100 额外攻击力再增加 25%）。正中 180 宽的带状区域造成真实伤害，两侧为物理伤害'},
- {key:'E',name:"强手裂颅",cd:[16, 14.5, 13, 11.5, 10],desc:'拉拢前后两侧敌人，造成 50~130 + 60% 攻击力的物理伤害并减速 70%。两侧都拉到敌人时改为眩晕 1 秒'},
- {key:'R',name:"叹为观止",cd:[120, 100, 80],desc:'抱住 400 内敌方英雄向前跃出并砸落，造成 200/300/400 + 120% 额外攻击力 + 被抱目标 40%/50%/60% 额外生命的范围物理伤害，减速 99% 持续 1 秒'}],
- passive:'交替使用左右拳，右拳更快且额外造成 5~90 + 55% 额外攻击力的伤害。损失生命增加回复。承伤积累豪意（最多 50% 最大生命），4 秒未受伤后衰减。此版本为单挑玩法简化实现。'}});
+ skills:[{key:'Q',name:"屈人之威",cd:[9, 8, 7, 6, 5],desc:'朝敌方英雄移动时加速并重置普攻；接下来两次普攻附带目标最大生命百分比伤害'},
+ {key:'W',name:"蓄意轰拳",cd:[18, 16.5, 15, 13.5, 12],desc:'消耗全部豪意获得护盾，蓄力后打出重拳；正中区域造成真实伤害'},
+ {key:'E',name:"强手裂颅",cd:[16, 14.5, 13, 11.5, 10],desc:'拉拢两侧敌人，造成伤害并减速 70%；两侧都拉到时改为眩晕 1 秒'},
+ {key:'R',name:"叹为观止",cd:[120, 100, 80],desc:'抱住敌方英雄跃起砸落，造成 200/300/400 + 被抱目标额外生命 40%/50%/60% 的范围伤害'}],
+ passive:'被动：左右拳交替，右拳更快、伤害更高。损失生命越多回复越快。承受伤害积累豪意。'}});
 const HERO_META={"rage": {"title": "荒漠屠夫"}, "bleed": {"title": "诺克萨斯之手"}, "blade": {"title": "暗裔剑魔"}, "iron": {"title": "铁铠冥魂"}, "wm": {"title": "武器大师"}, "duel": {"title": "无双剑姬"}, "tryn": {"title": "蛮族之王"}, "garen": {"title": "德玛西亚之力"}, "sett": {"title": "腕豪"}};
 const PV={sett:['#a4657a','#321e32','#efd7ae'],garen:['#4776ab','#152c48','#e5d2a4'],tryn:['#d08a5a','#3a1c12','#fff3e6'],wm:['#c08a3e','#2b1d0e','#fff0d0'],duel:['#7fb4d8','#16263a','#f2f8ff'],rage:['#e0a257','#4a3113','#efe8d6'],bleed:['#5d7aa3','#1c2534','#ffd76a'],blade:['#c0392b','#2a0d10','#f6dada'],iron:['#4f8f78','#10201b','#b8ffd9']};
 let G=null,pick='rage',foePick='rand',diff=1,mode='std';
@@ -477,7 +499,7 @@ const speedOf=u=>u.ms*(1+(u.itemState?.phantom>0?.08:0)+(u.itemState?.force>0?.0
 const atFountain=h=>dist(h,FOUNT[h.team])<560;
 /* ---------- 音效：全部用 WebAudio 现场合成，不加载文件 ----------
    每个声音按镜头位置做左右声像和距离衰减，并带一点混响。
-   分类：普攻命中 / 各英雄技能（施放 + 命中）/ 控制 / 小兵 / 防御塔 / 装备 / 界面 / 环境（风、水、鸟）/ 脚步与低血心跳。 */
+   分类：普攻命中 / 各英雄技能（施放 + 命中）/ 控制 / 小兵 / 防御塔 / 装备 / 界面 / 环境（风、鸟）/ 脚步与低血心跳。 */
 const SND={ctx:null,on:true,vol:.8,last:{}};
 try{SND.on=localStorage.getItem('lane_snd')!=='0';const v=localStorage.getItem('lane_vol');if(v!==null&&v!==''&&!isNaN(+v))SND.vol=Math.max(0,Math.min(1,+v/100))}catch(e){}
 function sndInit(){if(SND.ctx){if(SND.ctx.state==='suspended'&&SND.on)SND.ctx.resume();return}
@@ -490,15 +512,14 @@ function sndInit(){if(SND.ctx){if(SND.ctx.state==='suspended'&&SND.on)SND.ctx.re
   SND.rev=c.createConvolver();SND.rev.buffer=ir;const wet=c.createGain();wet.gain.value=.22;SND.rev.connect(wet);wet.connect(SND.master);
   ambInit();if(!SND.on)c.suspend()}catch(e){SND.ctx=null}}
 function setVol(v){SND.vol=Math.max(0,Math.min(1,v));if(SND.master)SND.master.gain.setTargetAtTime(.5*SND.vol,SND.ctx.currentTime,.05)}
-// 环境声：两路循环噪声（风、河水），音量随镜头位置和是否在对局中变化
+// 环境声：一路循环噪声（风），只在对局中响；河水声太吵已去掉
 function ambInit(){const c=SND.ctx,loop=(type,f,q)=>{const s=c.createBufferSource();s.buffer=SND.noise;s.loop=true;const fl=c.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=c.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(SND.master);s.start();return {g,fl}};
- SND.amb={wind:loop('lowpass',360,.6),river:loop('bandpass',1100,.7),birdT:5}}
-function ambTick(dt,on){const A=SND.amb;if(!A||!SND.ctx||SND.ctx.state!=='running')return;const t=SND.ctx.currentTime;let w=0,r=0;
+ SND.amb={wind:loop('lowpass',360,.6),birdT:5}}
+function ambTick(dt,on){const A=SND.amb;if(!A||!SND.ctx||SND.ctx.state!=='running')return;const t=SND.ctx.currentTime;let w=0;
  if(on&&G){const T=G.t;w=.045+.022*Math.sin(T*.23)+.012*Math.sin(T*.61);
-  const px=V.cam.x-2010,pz=V.cam.z-1960,u=(px+pz)*.7071,vv=(-px+pz)*.7071,dr=u<-200?Math.hypot(px,pz):Math.abs(vv);r=.11*clamp(1.4-dr/1500,0,1);
   A.wind.fl.frequency.setTargetAtTime(300+120*Math.sin(T*.4),t,.5);
   A.birdT-=dt;if(A.birdT<=0){A.birdT=rnd(7,16);if(!G.ents.some(e=>e.type==='hero'&&e.alive&&G.t-e.lastHeroDmg<6))sfx('bird',V.cam.x+rnd(-1400,1400),V.cam.z+rnd(-900,900),.8)}}
- A.wind.g.gain.setTargetAtTime(w,t,.4);A.river.g.gain.setTargetAtTime(r,t,.4)}
+ A.wind.g.gain.setTargetAtTime(w,t,.4)}
 function _env(g,t0,vol,dur){g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.006);g.gain.exponentialRampToValueAtTime(.0001,t0+dur)}
 function _tone(t0,f0,f1,dur,type,vol,dest){const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t0);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t0+dur);_env(g,t0,vol,dur);o.connect(g);g.connect(dest);o.start(t0);o.stop(t0+dur+.03)}
 function _noise(t0,dur,ft,f0,f1,q,vol,dest){const c=SND.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=SND.noise;f.type=ft;f.frequency.setValueAtTime(f0,t0);if(f1!==f0)f.frequency.exponentialRampToValueAtTime(f1,t0+dur);f.Q.value=q;_env(g,t0,vol,dur);s.connect(f);f.connect(g);g.connect(dest);s.start(t0,Math.random()*(2-Math.min(1.9,dur)));s.stop(t0+dur+.03)}
@@ -555,7 +576,17 @@ const SFX={
  ignite:(T,N)=>{N(0,.5,'bandpass',600,2400,1.2,.45);T(0,180,90,.4,'sawtooth',.06)},
  magic:(T,N)=>{T(0,260,820,.24,'sawtooth',.07);N(0,.24,'bandpass',1400,4200,4,.25)},
  flash:(T,N)=>{N(0,.16,'highpass',2500,7000,1,.35);T(0,1100,2600,.12,'sine',.1)},
- coin:(T,N)=>{T(0,1320,1320,.06,'square',.07);T(.055,1980,1980,.16,'square',.06)},
+ coin:(T,N)=>{N(0,.025,'highpass',6500,6500,1,.12);T(0,1976,1976,.07,'square',.045);T(.065,2637,2637,.42,'sine',.17);T(.065,5274,5274,.28,'sine',.035)},   // 叮——补刀进账
+ // 各英雄普攻命中的声音：按武器区分（剑/斧/锤/拳…）
+ aa_rage:(T,N)=>{N(0,.12,'bandpass',900,380,1.2,.5);T(0,220,85,.1,'sawtooth',.1)},
+ aa_bleed:(T,N)=>{N(0,.16,'lowpass',1500,240,.9,.6);T(0,140,52,.15,'sine',.6);T(0,420,190,.06,'square',.05)},
+ aa_blade:(T,N)=>{N(0,.17,'bandpass',600,1900,1.5,.35);T(.03,170,55,.16,'sawtooth',.12)},
+ aa_iron:(T,N)=>{N(0,.1,'lowpass',1200,200,1,.4);T(0,310,295,.26,'triangle',.18);T(0,947,930,.2,'sine',.07)},
+ aa_wm:(T,N)=>{N(0,.06,'bandpass',2200,1500,3,.32);T(0,520,470,.09,'triangle',.24)},
+ aa_duel:(T,N)=>{N(0,.08,'highpass',3500,6000,1,.26);T(.02,2400,2300,.13,'sine',.08)},
+ aa_tryn:(T,N)=>{N(0,.1,'bandpass',3000,1200,1.4,.42);T(0,1500,1200,.08,'triangle',.06)},
+ aa_garen:(T,N)=>{N(0,.14,'bandpass',1800,600,1.2,.45);T(0,240,95,.12,'triangle',.18)},
+ aa_sett:(T,N)=>{N(0,.07,'lowpass',900,200,1,.7);T(0,110,42,.11,'sine',.95)},
  lvl:(T,N)=>{[523,659,784,1047].forEach((f,i)=>T(i*.07,f,f,.28,'triangle',.16))},
  skillUp:(T,N)=>{T(0,880,1320,.12,'triangle',.1);T(.08,1320,1320,.15,'sine',.08)},
  kill:(T,N)=>{[392,523,659,784].forEach((f,i)=>T(i*.03,f,f,.8,'triangle',.14));T(0,98,45,.5,'sine',.8);N(0,.35,'lowpass',2200,250,.7,.5)},
@@ -575,7 +606,7 @@ const SFX={
  bird:(T,N)=>{const f=rnd(2600,3600),k=rnd(1.2,1.5);for(let i=0;i<3;i++)T(i*.11,f,f*k,.07,'sine',.035)}
 };
 const SFX_GAP={step:.12,spinTick:.08,heart:.4,minion:.09,proj:.1};          // 同一种声音的最短间隔
-const SFX_WET={ui:0,coin:0,step:0,heart:0,no:0,buy:0,sell:0,bird:.6,towerDown:.6,justice:.5,realm:.6};   // 混响比例
+const SFX_WET={ui:0,coin:.15,step:0,heart:0,no:0,buy:0,sell:0,bird:.6,towerDown:.6,justice:.5,realm:.6};   // 混响比例
 function sfx(k,x,y,v){if(SIM)return;if(!SND.on||!SND.ctx||SND.ctx.state!=='running')return;const c=SND.ctx,now=c.currentTime;if(SND.last[k]>now-(SFX_GAP[k]||.05))return;
  let vol=v===undefined?1:v,pan=0;if(x!==undefined){const d=Math.hypot(x-V.cam.x,y-V.cam.z);vol*=clamp(1.3-d/2000,0,1);if(vol<.04)return;pan=clamp((x-V.cam.x)/1500,-.85,.85)}
  SND.last[k]=now;const g=c.createGain();g.gain.value=vol;let out=g;
@@ -659,8 +690,8 @@ function damage(src,tgt,amt,type,opt){opt=opt||{};
   if(src.type==='minion')sfx('minion',tgt.x,tgt.y,.25);
   else if(src.type==='tower'){if(tgt.type==='hero'){sfx('tower',tgt.x,tgt.y);if(tgt.isPlayer)impact(.35)}}
   else if(src.type==='hero'){
-   if(tgt.type==='hero'){const s2=clamp(k*9,.2,1);sfx(s2>.55?'hitH':'hit',tgt.x,tgt.y,me?1:.5);if(me){impact(s2);if(src.isPlayer)fx('spark',{x:tgt.x,y:tgt.y,c:0xffe2a8,n:6+Math.round(6*s2),life:.35})}}
-   else{sfx('mhit',tgt.x,tgt.y,src.isPlayer?.9:.35);if(src.isPlayer)fx('spark',{x:tgt.x,y:tgt.y,c:0xfff2cc,n:4,life:.25})}}}
+   if(tgt.type==='hero'){const s2=clamp(k*9,.2,1);if(s2>.55||!src._inAA)sfx(s2>.55?'hitH':'hit',tgt.x,tgt.y,me?1:.5);if(me){impact(s2);if(src.isPlayer)fx('spark',{x:tgt.x,y:tgt.y,c:0xffe2a8,n:6+Math.round(6*s2),life:.35})}}
+   else{if(!src._inAA)sfx('mhit',tgt.x,tgt.y,src.isPlayer?.9:.35);if(src.isPlayer)fx('spark',{x:tgt.x,y:tgt.y,c:0xfff2cc,n:4,life:.25})}}}
  if((src.isPlayer||tgt.isPlayer)&&amt>=1)text(tgt,Math.round(amt),tgt.isPlayer?'#ff8d8d':type==='true'?'#ffffff':opt.dot?'#e9a07a':'#ffd9a0');
  equipmentDamage(src,tgt,amt,type,opt);
  if(tgt.hp<=0&&tgt.alive)kill(src,tgt);
@@ -669,16 +700,17 @@ function damage(src,tgt,amt,type,opt){opt=opt||{};
 function kill(src,tgt){if(tgt.type==='hero'&&hasItem(src,'i6333')&&src!==tgt){src.itemState.debt=0;heal0(src,src.maxHp*.15);}if(tgt.itemState){const used=tgt.itemState.armguardUsed;tgt.itemState={fight:0,combatAt:-99,hurtAt:G.t,debt:0,armguardUsed:used};tgt.stasis=0;tgt.itemBurn=null;tgt.cutT=0;tgt.cutStacks=0;}if(src.kind==='garen'&&src.gStacks<30){src.gStacks=Math.min(30,src.gStacks+.2);recalc(src);}if(src.kind==='tryn')src.fury=Math.min(100,src.fury+10);tgt.alive=false;tgt.hp=0;tgt.bleed=null;
  fx('ring',{x:tgt.x,y:tgt.y,r:tgt.r*2.2,c:TEAM_HEX[tgt.team],life:.4});
  if(tgt.type==='minion'){sfx('minionDie',tgt.x,tgt.y,.4);
+  {const p=G.player;if(src!==p&&p.alive&&tgt.team!==p.team&&dist(p,tgt)<atkRange(p)+p.r+tgt.r+350&&typeof V!=='undefined'&&V.lh){p.missCs=(p.missCs||0)+1}}   // 身边的兵被别人收掉：只计数，结算时显示
   if(src.type==='hero'){src.gold+=tgt.gold;src.cs++;if(src.isPlayer){text(tgt,'+'+tgt.gold,'#f2c14e',40);sfx('coin');impact(.05);fx('ring',{x:tgt.x,y:tgt.y,r:150,c:0xf2c14e,life:.35})}
    if(G.mode!=='tower'&&src.cs>=100)return endGame(src.isPlayer,'先到 100 刀')}
   for(const h of [G.player,G.ai])if(h.team!==tgt.team&&h.alive&&dist(h,tgt)<1500)addXp(h,tgt.xp);
  }else if(tgt.type==='hero'){
   const k=enemyHero(tgt);tgt.deaths++;sfx(tgt.isPlayer?'die':'kill');impact(1.6);const credit=src===k||G.t-tgt.lastHeroDmg<10;
   if(tgt.ult>0)endUlt(tgt);
-  Object.assign(tgt,{attackSlow:0,grit:0,sq:0,sqT:0,sqMove:0,settRight:false,grab:null,gq:0,gspeed:0,gwGuard:0,gwTenacity:0,ge:0,silence:0,gLastHit:G.t,resp:DEATH[tgt.lvl-1],intent:null,sub:null,dash:null,wind:0,stun:0,slow:0,qN:0,qWin:0,we:0,shield:0,w2:0,dr:0,drS:0,pot:0,rage:0,wBuff:0,e2:0,might:0,ignite:null,recall:0,retreat:false,shredT:0,potT:0,kb:null,ud:0,mockT:0,qHold:0,ghost:0,jw:0,jS:0,jC:0,ce:0,ceN:0,fe:0,parry:0,parried:false,vit:null,fms:0,zone:null});if(tgt.jr>0){tgt.jr=0;recalc(tgt)}
+  Object.assign(tgt,{attackSlow:0,grit:0,sq:0,sqT:0,sqMove:0,settRight:false,grab:null,gq:0,gspeed:0,gwGuard:0,gwTenacity:0,ge:0,silence:0,gLastHit:G.t,resp:DEATH[tgt.lvl-1],intent:null,sub:null,dash:null,wind:0,stun:0,slow:0,qN:0,qWin:0,we:0,shield:0,w2:0,dr:0,drS:0,pot:0,rage:0,wBuff:0,e2:0,might:0,ignite:null,recall:0,retreat:false,shredT:0,potT:0,kb:null,ud:0,mockT:0,qHold:0,ghost:0,jw:0,jS:0,jC:0,ce:0,ceN:0,fe:0,parry:0,parried:false,vit:null,fms:0,zone:null,stormDeath:false});if(tgt.jr>0){tgt.jr=0;recalc(tgt)}
   if(credit){if(k.kind==='blade'&&k.we>0){k.we=Math.min(10,k.we+5);k.weP=R5([.6,.8,1],k.ranks[3]);}k.kills++;const g=G.first?300:400;k.gold+=g;addXp(k,140+40*tgt.lvl);text(k,'击杀 +'+g,'#f2c14e',90);
-   say(G.first?(k.isPlayer?'你击杀了对手':'你被击杀了'):'第一滴血');G.first=true;
-   if(G.mode!=='tower')return endGame(k.isPlayer,'拿下一血')}
+   say(tgt.stormDeath?(tgt.isPlayer?'你倒在了圈外':'对手倒在了圈外'):G.first?(k.isPlayer?'你击杀了对手':'你被击杀了'):'第一滴血');G.first=true;
+   if(G.mode!=='tower')return endGame(k.isPlayer,tgt.stormDeath?(tgt.isPlayer?'把你逼死在圈外':'把对手逼死在圈外'):'拿下一血')}
   else say(tgt.isPlayer?'你被处决了':'对手被处决了');
  }else if(tgt.type==='tower'){sfx('towerDown',tgt.x,tgt.y,1.2);fx('burst',{x:tgt.x,y:tgt.y,c:0xffe2a8,life:.8,sz:5});fx('pillar',{x:tgt.x,y:tgt.y,c:TEAM_HEX[tgt.team],life:1.2});fx('ring',{x:tgt.x,y:tgt.y,r:600,c:0xffe2a8,life:.8});endGame(tgt.team===1,'推掉防御塔')}
 }
@@ -880,7 +912,7 @@ function updGaren(h,dt){
   const targets=foes(h.team).filter(t=>t.type!=='tower'&&dist(t,h)<GAREN.radius+t.r*.5);
   const nearest=targets.reduce((best,t)=>!best||dist(t,h)<dist(best,h)?t:best,null);
   for(const t of targets){
-   const ticks=(h.geTargetHits.get(t.id)||0)+1;h.geTargetHits.set(t.id,ticks);
+   const ticks=(h.geTargetHits.get(t)||0)+1;h.geTargetHits.set(t,ticks);   // 单位没有 id，按对象分别计数
    const crit=Math.random()<h.itemCrit;
    const amount=(spellValue(h,'GarenE','BaseDamagePerTick',h.ranks[2])+spellValue(h,'GarenE','ADRatioPerTick',h.ranks[2])*AD(h))*(t===nearest?1.25:1)*(crit?1+.3*(hasItem(h,'i3031')?1.3:1):1);
    damageArea(h,t,amount,'phys',{dot:true});
@@ -1001,7 +1033,10 @@ function doAttack(h,t){
 }
 function doAttack0(h,t){h.atkT=1/ASP(h)-h.windD;h.face=Math.atan2(t.y-h.y,t.x-h.x);let ad=AD(h)+(t.type==='minion'?h.minionDmg:0);if(h.itemCritSwing){ad*=hasItem(h,'i3031')?2.3:2;sfx('crit',t.x,t.y,h.isPlayer||t.isPlayer?1:.5)}
  h.swing=h.swingD=.3;h.swingN=1;h.alt=!h.alt;
- if(h.kind==='tryn'&&h.critA){h.swing=h.swingD=.3;fx('vslash',{x:t.x,y:t.y,ang:h.face,c:0xffc46b,life:.32});fx('burst',{x:t.x,y:t.y,c:0xffc46b,life:.28,sz:1.4})}else fx('arc',{x:h.x,y:h.y,ang:h.face,r:atkRange(h)+h.r+55,dir:h.kind==='rage'&&h.alt?-1:1,c:h.wBuff>0?0xffc46b:0xffffff,life:.22});fx('burst',{x:t.x,y:t.y,c:0xfff6d8,life:.18,sz:.4});
+ if(t.type!=='tower')sfx('aa_'+h.kind,t.x,t.y,(h.isPlayer||t.isPlayer?1:.5)*(t.type==='minion'?.6:1)*(h.kind==='sett'&&h.settRight?1.25:1));
+ if(h.kind==='tryn'&&h.critA){h.swing=h.swingD=.3;fx('vslash',{x:t.x,y:t.y,ang:h.face,c:0xffc46b,life:.32});fx('burst',{x:t.x,y:t.y,c:0xffc46b,life:.28,sz:1.4})}
+ else if(h.kind==='sett'){const px=t.x-Math.cos(h.face)*t.r*.6,py=t.y-Math.sin(h.face)*t.r*.6;fx('ring',{x:px,y:py,r:h.settRight?150:110,c:0xffd9a8,life:.16});fx('burst',{x:px,y:py,c:0xffe8c8,life:.16,sz:h.settRight?1:.7})}   // 腕豪是拳头：落点冲击圈，不画刀光
+ else fx('arc',{x:h.x,y:h.y,ang:h.face,r:atkRange(h)+h.r+55,dir:h.kind==='rage'&&h.alt?-1:1,c:h.wBuff>0?0xffc46b:0xffffff,life:.22});fx('burst',{x:t.x,y:t.y,c:0xfff6d8,life:.18,sz:.4});
  if(h.kind==='rage'){
   if(h.wBuff>0){h.wBuff=0;const emp=h.wEmp,rk=h.ranks[1],n=emp?3:2;
    if(emp)t.shield=0;if(t.type!=='tower')stun(t,emp?1.5:.75);
@@ -1064,7 +1099,7 @@ function updHero(h,dt){
  heal0(h,(inF?h.maxHp*.09:h.def.regen+h.def.regenL*growthUnits(h.lvl)+h.itemRegen)*dt);
  if(h.recovT>0){h.recovT-=dt;heal0(h,(10+35*(1-h.hp/h.maxHp))/8*dt)}
  if(h.maxMp)h.mp=Math.min(h.maxMp,h.mp+(inF?h.maxMp*.09:h.def.mpRegen+h.def.mpRegenL*growthUnits(h.lvl))*dt);
- if(!h.isPlayer){h.thinkT-=dt;if(h.thinkT<=0){h.thinkT=DIFF[G.diff].think;aiThink(h)}}
+ if(!h.isPlayer){h.thinkT-=dt;if(h.thinkT<=0){h.thinkT=DIFF[G.diff].think;aiThink(h);if(G.storm)stormGuard(h)}}
  if(h.stun>0||h.stasis>0)return;
  if(h.dash){const d=h.dash;h.x+=d.vx*dt;h.y+=d.vy*dt;clampPos(h);d.t-=dt;h.moving=true;
   if(!d.plain)for(const e of foes(h.team))if(e.type!=='tower'&&!d.hit.has(e)&&dist(e,h)<(d.rad?d.rad+e.r*.5:h.r+e.r+35)){d.hit.add(e);damageArea(h,e,d.dmg,'phys');
@@ -1103,7 +1138,8 @@ const MASS=e=>e.type==='hero'?(e.recall>0||!e.moving?40:2.2):e.kind==='cannon'?2
 function collide(){
  const bs=G.ents.filter(e=>e.alive&&e.type!=='tower'&&!e.dash&&!e.kb&&!(e.jump>0)&&!(e.ghost>0)),tw=G.ents.filter(e=>e.alive&&e.type==='tower');
  for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],b=bs[j];if(!!a.realm!==!!b.realm)continue;
-  const k=a.type==='minion'&&b.type==='minion'?.8:a.type==='hero'&&b.type==='hero'?.7:.72;
+  const k=a.type==='minion'&&b.type==='minion'?.95:   // 小兵之间几乎不重叠，兵线不再挤成一坨，也好点中要补的那个
+a.type==='hero'&&b.type==='hero'?.7:.72;
   let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);const o=(a.r+b.r)*k-d;if(o<=0)continue;
   if(d<.01){const r=Math.random()*6.28;dx=Math.cos(r);dy=Math.sin(r);d=1}
   const ma=MASS(a),mb=MASS(b),wa=mb/(ma+mb),wb=ma/(ma+mb),nx=dx/d,ny=dy/d;
@@ -1113,6 +1149,7 @@ function collide(){
 function update(dt){
  if(G.ending){G.ending.t-=dt/(G.tscale||1);if(G.ending.t<=0){G.over=true;G.result={win:G.ending.win,why:G.ending.why};G.ending=null;return}}
  G.t+=dt;
+ if(G.mode==='zone')stormTick(dt);
  if(G.realm){G.realm.t-=dt;if(G.realm.t<=0||!G.realm.a.alive||!G.realm.b.alive)endRealm()}
  if(G.t>=G.nextWave){G.nextWave+=30;if(G.wave===0){say('小兵出击');sfx('wave')}
   const ks=['melee','melee','melee'];if(G.wave%3===2)ks.push('cannon');ks.push('caster','caster','caster');

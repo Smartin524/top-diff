@@ -358,9 +358,11 @@ function buildEnv(){
  P(flat(new THREE.PlaneGeometry(5200,620)),water2,RX,1.4,RY,env).rotation.y=-Math.PI/4;wavT2.repeat.set(16,2);
  for(const sd of [-1,1]){const f=P(flat(new THREE.PlaneGeometry(5200,26)),foam,RX+sd*300*.7071,1.6,RY-sd*300*.7071,env);f.rotation.y=-Math.PI/4}
  // 路面石板
- const slab=new THREE.InstancedMesh(flat(new THREE.PlaneGeometry(1,1)),M(0xffffff),340);
- for(let i=0;i<340;i++){const p=ptAt(rnd(0,TOTAL),rnd(-HW+70,HW-70));D.position.set(p.x,2.5,p.y);D.rotation.set(0,rnd(0,3),0);D.scale.set(rnd(60,170),1,rnd(40,110));D.updateMatrix();slab.setMatrixAt(i,D.matrix);
-  slab.setColorAt(i,C.setHSL(.09,rnd(.12,.22),rnd(.3,.4)))}env.add(slab);
+ // 少量、低对比、顺着路的方向铺，免得和小兵、技能特效抢视线
+ const slab=new THREE.InstancedMesh(flat(new THREE.PlaneGeometry(1,1)),M(0xffffff),160);
+ for(let i=0;i<160;i++){const s0=rnd(0,TOTAL),p=ptAt(s0,rnd(-HW+110,HW-110)),q=ptAt(Math.min(TOTAL,s0+20),0),o=ptAt(Math.max(0,s0-20),0);
+  D.position.set(p.x,2.5,p.y);D.rotation.set(0,-Math.atan2(q.y-o.y,q.x-o.x)+rnd(-.25,.25),0);D.scale.set(rnd(70,150),1,rnd(45,90));D.updateMatrix();slab.setMatrixAt(i,D.matrix);
+  slab.setColorAt(i,C.setHSL(.09,rnd(.14,.2),rnd(.35,.39)))}env.add(slab);
  // 岩墙：每块颜色略有不同，部分带青苔
  const rocks=[],trees=[];
  for(let x=-900;x<10100;x+=150)for(let y=-800;y<10400;y+=150){const jx=x+rnd(-45,45),jy=y+rnd(-45,45);if(inRiver(jx,jy))continue;const d=wdist(jx,jy);
@@ -902,7 +904,9 @@ function syncEnt(e,dt){
   m.rotation.y=sp?yaw:u.yaw;
   finishHeroMotion(e,u,m,motion,dt);
   heroInd(e,m,u);
- }else{m.scale.set(hb,hb,hb);const s=an?Math.sin(Math.PI*ap):0;u.body.position.y=e.moving?Math.abs(Math.sin(G.t*13+e.y))*7:0;u.body.position.x=s*(e.kind==='melee'?34:-14);u.body.rotation.z=-.3*s;if(u.arm)u.arm.rotation.z=an?2.6*s:.3;m.rotation.y=yaw}
+ }else{m.scale.set(hb,hb,hb);const s=an?Math.sin(Math.PI*ap):0;u.body.position.y=e.moving?Math.abs(Math.sin(G.t*13+e.y))*7:0;u.body.position.x=s*(e.kind==='melee'?34:-14);u.body.rotation.z=-.3*s;if(u.arm)u.arm.rotation.z=an?2.6*s:.3;
+  // 小兵转身也补间，挤兵时不再原地抖头
+  let dy=yaw-(u.yaw===undefined?yaw:u.yaw);dy=Math.atan2(Math.sin(dy),Math.cos(dy));u.yaw=(u.yaw===undefined?yaw:u.yaw)+dy*Math.min(1,dt*12);m.rotation.y=u.yaw}
 }
 // 英雄身上的持续状态：范围光环、护盾、格挡、锁血、强化普攻
 function ind(m,u,key,on,mk){let o=u['_i'+key];if(!on){if(o)o.visible=false;return null}
@@ -934,9 +938,27 @@ function atkC(e){const E=t=>t*t*(3-2*t);
   e._seg=0;return p<.3?-1+2*E(p/.3):1-E((p-.3)/.7)}
  if(e.anim&&e.anim.k==='atk'){const p=e.anim.t/e.anim.d;return p<.25?-E(p/.25):p<.5?-1+2*E((p-.25)/.25):1-E((p-.5)/.5)}
  e._seg=0;return 0}
+// 缩圈：黄色光墙（下浓上淡、呼吸闪烁）+ 圈外地面泛黄 + 地上白线标出下一圈
+function stormRing(m,R,w){if(m.userData.R===R)return;m.userData.R=R;m.geometry.dispose();m.geometry=flat(new THREE.RingGeometry(Math.max(1,R-w),R,180))}
+function stormRender(){const s=G.storm;
+ if(!V.storm){if(!s)return;const g=new THREE.Group();scene.add(g);
+  const cv=document.createElement('canvas');cv.width=2;cv.height=64;const x=cv.getContext('2d'),gr=x.createLinearGradient(0,0,0,64);
+  gr.addColorStop(0,'rgba(255,214,70,0)');gr.addColorStop(.6,'rgba(255,204,60,.45)');gr.addColorStop(1,'rgba(255,190,40,1)');x.fillStyle=gr;x.fillRect(0,0,2,64);
+  const wg=new THREE.CylinderGeometry(1,1,1,180,1,true);wg.translate(0,.5,0);
+  const wall=new THREE.Mesh(wg,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));g.add(wall);
+  const out=P(flat(new THREE.RingGeometry(1,60,180)),basic(0xffc83a,.12),0,7,0,g);
+  const edge=P(new THREE.BufferGeometry(),basic(0xffd23c,.95),0,9,0,g),nxt=P(new THREE.BufferGeometry(),basic(0xffffff,.7),0,9,0,g);
+  V.storm={g,wall,out,edge,nxt}}
+ const v=V.storm;v.g.visible=!!s;if(!s)return;
+ const R=Math.round(s.r),pulse=.5+.5*Math.sin(G.t*3.2);
+ v.g.position.set(STORM.c.x,0,STORM.c.y);
+ v.wall.scale.set(R,300+80*pulse,R);v.wall.material.opacity=.5+.3*pulse;
+ v.out.scale.set(R,1,R);v.out.material.opacity=.09+.06*pulse;
+ stormRing(v.edge,R,40);v.nxt.visible=s.next<R-5;if(v.nxt.visible)stormRing(v.nxt,Math.round(s.next),16)}
 function render(dt){if(V.envAnim)V.envAnim(dt);
  const p=G.player,c=V.cam;
- if(c.lock||V.space){if(p.alive||c.lock){c.x=p.x;c.z=p.y+40}}
+ if(c.lock||V.space){if(p.alive||c.lock){
+c.x=p.x;c.z=p.y+40}}
  else if(V.mouse.inside&&!mmPoint()){const e=24,sp=2600*dt;if(V.mouse.x<e)c.x-=sp;if(V.mouse.x>V.w-e)c.x+=sp;if(V.mouse.y<e)c.z-=sp;if(V.mouse.y>V.h-e)c.z+=sp}
  c.x=clamp(c.x,0,9400);c.z=clamp(c.z,400,9700);
  V.sun.target.position.set(c.x,0,c.z);V.sun.position.set(c.x-1100,2600,c.z+1500);V.sun.target.updateMatrixWorld();
@@ -978,6 +1000,7 @@ function render(dt){if(V.envAnim)V.envAnim(dt);
  {const k=V.skHover,r=k===undefined||k===null?0:k==='d'?400:k==='f'?600:(SRNG[p.kind]||[])[k]||0;V.skRing.visible=p.alive&&r>0;if(r){V.skRing.position.set(p.x,7,p.y);V.skRing.scale.set(r,1,r)}}
  V.aaRing.visible=G.amove&&p.alive;if(V.aaRing.visible){V.aaRing.position.set(p.x,6,p.y);const s=atkRange(p)+p.r;V.aaRing.scale.set(s,1,s)}
  $('gl').style.cursor=G.amove?'crosshair':hv?'pointer':'default';
+ stormRender();
  renderer.render(scene,camera);
  drawOverlay();
 }
@@ -1028,7 +1051,10 @@ function drawOverlay(){
  c.textAlign='right';c.fillStyle=TEAM_COL[0];c.fillText('你 '+p.kills+' 杀 · '+p.cs+' 刀',V.w/2-40,21);
  c.textAlign='left';c.fillStyle=TEAM_COL[1];c.fillText(G.ai.kills+' 杀 · '+G.ai.cs+' 刀 电脑',V.w/2+40,21);
  c.textAlign='center';c.fillStyle='#e6edf3';c.fillText(fmt(G.t),V.w/2,21);
- if(!V.cam.lock){c.font='12px sans-serif';c.fillStyle='#93a4b5';c.fillText('镜头已解锁（Y 锁定，空格回到英雄）',V.w/2,48)}
+ let hy=48;
+ if(G.mode==='zone'){const s=G.storm,lab=!s?'缩圈 '+fmt(Math.max(0,STORM.start-G.t)):s.left<=0?'最终圈':(s.shrinking?'缩圈中 ':'下次缩圈 ')+fmt(s.left);
+  c.fillStyle='rgba(10,16,22,.82)';c.fillRect(V.w/2-70,32,140,24);c.font='bold 14px sans-serif';c.fillStyle=s?'#ffd23c':'#c9b27a';c.fillText(lab,V.w/2,49);hy=72}
+ if(!V.cam.lock){c.font='12px sans-serif';c.fillStyle='#93a4b5';c.fillText('镜头已解锁（Y 锁定，空格回到英雄）',V.w/2,hy)}
  // 小地图
  const ms=Math.min(190,V.h*.26),mx=V.w-ms-10,my=V.w>=1250?V.h-ms-10:40,k=ms/10000,X=x=>mx+(x+300)*k,Y=y=>my+(y+150)*k;V.mm={mx,my,ms,k};
  c.fillStyle='rgba(10,20,16,.9)';c.fillRect(mx,my,ms,ms);c.strokeStyle='#8a733f';c.lineWidth=1;c.strokeRect(mx+.5,my+.5,ms,ms);
@@ -1038,11 +1064,16 @@ function drawOverlay(){
  c.fillStyle='#4fae54';for(const bs of BUSH){const q=ptAt(bs,HW-120);c.beginPath();c.arc(X(q.x),Y(q.y),4,0,7);c.fill()}
  for(const e of G.ents){if(!e.alive||(e.team!==p.team&&!e.seen&&e.type!=='tower'))continue;c.fillStyle=TEAM_COL[e.team];const ex=X(e.x),ey=Y(e.y);
   if(e.type==='hero'){c.beginPath();c.arc(ex,ey,5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.stroke()}else{const s=e.type==='tower'?7:2.5;c.fillRect(ex-s/2,ey-s/2,s,s)}}
+ if(G.storm){const s=G.storm;c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(X(STORM.c.x),Y(STORM.c.y),s.r*k,0,7);c.stroke();
+  if(s.next<s.r-5){c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.arc(X(STORM.c.x),Y(STORM.c.y),s.next*k,0,7);c.stroke();c.setLineDash([])}}
  c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=1;const vw=3300*V.cam.zoom*k,vh=1900*V.cam.zoom*k;c.strokeRect(X(V.cam.x)-vw/2,Y(V.cam.z)-vh/2,vw,vh);
  // 提示
  if(G.announce){c.globalAlpha=clamp(G.announce.t,0,1);c.font='28px '+getComputedStyle(document.body).getPropertyValue('--display');c.fillStyle='#000';c.fillText(G.announce.txt,V.w/2+2,92);c.fillStyle='#f2c14e';c.fillText(G.announce.txt,V.w/2,90);c.globalAlpha=1}
  if(p.recall>0){const w=260,x=V.w/2-w/2,y=V.h*.62;obar(x,y,w,12,1-p.recall/8,'#7fd4ff');c.font='bold 13px sans-serif';c.fillStyle='#fff';c.fillText('回城中 '+p.recall.toFixed(1),V.w/2,y-6)}
  if(G.realm&&p.realm){c.fillStyle='rgba(10,50,40,.3)';c.fillRect(0,0,V.w,V.h);c.fillStyle='#7dffb0';c.font='bold 18px sans-serif';c.fillText('幽冥领域 '+G.realm.t.toFixed(1),V.w/2,64)}
+ if(G.storm&&p.alive&&p.stormOut>0){const a=.35+.2*Math.sin(G.t*8),gr=c.createRadialGradient(V.w/2,V.h/2,Math.min(V.w,V.h)*.3,V.w/2,V.h/2,Math.max(V.w,V.h)*.7);
+  gr.addColorStop(0,'rgba(255,200,40,0)');gr.addColorStop(1,'rgba(255,190,30,'+a+')');c.fillStyle=gr;c.fillRect(0,0,V.w,V.h);
+  c.font='bold 18px sans-serif';c.fillStyle='#000';c.fillText('在圈外！每秒 -'+Math.round(G.storm.dps*100)+'% 生命',V.w/2+1,V.h*.3+1);c.fillStyle='#ffd23c';c.fillText('在圈外！每秒 -'+Math.round(G.storm.dps*100)+'% 生命',V.w/2,V.h*.3)}
  if(!p.alive){c.fillStyle='rgba(20,0,0,.4)';c.fillRect(0,0,V.w,V.h);c.fillStyle='#fff';c.font='30px sans-serif';c.fillText('阵亡，'+Math.ceil(p.resp)+' 秒后复活',V.w/2,V.h*.4)}
  const paused=G.paused&&!G.over&&$('menu').classList.contains('hidden');
  $('pauseM').classList.toggle('hidden',!paused);

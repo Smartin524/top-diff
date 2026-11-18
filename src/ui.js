@@ -302,7 +302,7 @@ function updHud(){const p=G.player,d=p.def;
  if($('inv').dataset.v!==inv){$('inv').innerHTML=inv;$('inv').dataset.v=inv}
  if(!$('shop').classList.contains('hidden'))renderShop();
  if(G.over&&$('end').classList.contains('hidden')){const r=G.result;$('endTitle').textContent=r.win?'胜利':'失败';$('endTitle').style.color=r.win?'#f2c14e':'#ff5d5d';
-  $('endStats').textContent=(r.win?'你':'电脑')+r.why+'。用时 '+fmt(G.t)+'，击杀 '+p.kills+'，死亡 '+p.deaths+'，补刀 '+p.cs+'，'+p.lvl+' 级。';$('end').classList.remove('hidden');$('shop').classList.add('hidden')}
+  $('endStats').textContent=(r.win?'你':'电脑')+r.why+'。用时 '+fmt(G.t)+'，击杀 '+p.kills+'，死亡 '+p.deaths+'，补刀 '+p.cs+(p.missCs?'（漏 '+p.missCs+'）':'')+'，'+p.lvl+' 级。';$('end').classList.remove('hidden');$('shop').classList.add('hidden')}
 }
 function playing(){return G&&!G.over&&!G.paused&&$('menu').classList.contains('hidden')}
 
