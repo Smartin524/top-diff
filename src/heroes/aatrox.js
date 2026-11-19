@@ -365,7 +365,7 @@ function aiComboAatrox(me, foe, ctx) {
         k = clamp(off, -300, 300);
       castAt(2, me.x + Math.cos(ag) * k, me.y + Math.sin(ag) * k);
     }
-  } else if (me.lock <= 0 && !ready(0) && d > 400 && d < 650) {
+  } else if (me.lock <= 0 && !ready(0) && d > 400 && d < 650 && (!TN(me, 'aatroxE') || killable)) {
     cast(2);
-  }
+  } // careful (aatroxE): E is Aatrox's only dash; outside Q, spend it only to finish a kill
 }

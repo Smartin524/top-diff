@@ -204,7 +204,10 @@ function aiComboRenekton(me, foe, ctx) {
   if (me.rage >= 50 && hpP < 0.4 && d < 400) {
     cast(0);
   } // 残血用强化 Q 回血
-  if (me.e2 <= 0 && ready(2) && !inAA && d > 250 && d < 430 + foe.r) {
+  // careful (renektonE): the first dash is also the way back out, so only commit to it when the
+  // trade is good or a full-rage stun is ready to follow.
+  const dashIn = !(NEW && TN(me, 'renektonE')) || killable || sc > 0.15 || (me.rage >= 50 && ready(1));
+  if (me.e2 <= 0 && ready(2) && !inAA && d > 250 && d < 430 + foe.r && dashIn) {
     cast(2);
   } // 第一段 E 冲上去
   if (inAA && ready(1) && (justHit || me.rage >= 50)) {

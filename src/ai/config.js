@@ -10,7 +10,7 @@ var AITEST = { noRecall: false, aggro: 0 };
 
 /* AI 可调参数。tools/ai-lab 的自对弈调参会改写下面这一行（保持单行 JSON），每一方也可以用 me.tune 单独覆盖。 */
 // prettier-ignore
-const AITUNE=/*AITUNE*/{"lvlW":0.2,"spikeK":1.25,"raceLead":0.1,"raceBack":0.25,"powerW":0.6,"allinT":0.35,"pressT":0.08,"safeT":0.35,"fightFarm":0.3,"fightPress":0.12,"fightSafe":0.45,"holdFarm":0.05,"shadowD":260,"shadowGap":0.2,"huntT":3.5,"horizon":2.4,"react":0,"jaxE":0,"syncRecall":0} /*END*/
+const AITUNE=/*AITUNE*/{"lvlW":0.2,"spikeK":1.25,"raceLead":0.1,"raceBack":0.25,"powerW":0.6,"allinT":0.35,"pressT":0.08,"safeT":0.35,"fightFarm":0.3,"fightPress":0.12,"fightSafe":0.45,"holdFarm":0.05,"shadowD":260,"shadowGap":0.2,"huntT":3.5,"horizon":2.4,"react":0,"jaxE":0,"syncRecall":0,"renektonE":0,"aatroxE":0,"mordekaiserE":0} /*END*/
 
 const TN = (me, k) => (me.tune && me.tune[k] !== undefined ? me.tune[k] : AITUNE[k]);
 

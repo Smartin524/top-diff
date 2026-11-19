@@ -223,7 +223,9 @@ function aiComboMordekaiser(me, foe, ctx) {
   if (d < 640 + foe.r && (ultOK ?? (killable || sc > 0.25 || hpP < 0.45))) {
     cast(3);
   }
-  if (d > 280 && d < 680 && cast(2, 0.2)) {
+  // careful (mordekaiserE): the pull has a long cooldown; use it when Q can follow or the fight is good.
+  const pull = !(NEW && TN(me, 'mordekaiserE')) || ready(0) || killable || sc > 0.2;
+  if (d > 280 && d < 680 && pull && cast(2, 0.2)) {
     me.eT = G.t;
   }
   const iso = !G.ents.some(e => e.alive && e.type === 'minion' && e.team !== me.team && dist(e, foe) < 260);
