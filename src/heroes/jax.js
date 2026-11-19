@@ -238,7 +238,8 @@ function aiComboJax(me, foe, ctx) {
   else {
     // careful E: open with E only when the all-in is clearly good; otherwise jump in and keep E
     // for the moment the opponent fights back (it blocks their autos and stuns at the end).
-    const eFirst = !careful || killable || sc > 0.3;
+    // jaxE 1: also hold E on engage; jaxE 2: keep the E-first engage, only stop the casual E.
+    const eFirst = careful !== 1 || killable || sc > 0.3;
     if (eng && eFirst && ready(2) && me.ce <= 0) {
       cast(2);
     }
