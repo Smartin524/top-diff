@@ -661,8 +661,9 @@ function solveWeaponHand(arm, weapon, socket, side) {
 // Grounded recall props keep the real tip on the floor, then solve the hand to the hilt.
 const PLANTED_RECALL = ['garen', 'aatrox', 'mordekaiser', 'renekton'];
 const PLANT_DOWN = { renekton: [0.25, -1, 0.3] };
-// Renekton enters his channel pose at 0.6 s; plant the blade as it starts so it never crosses him.
-const PLANT_START = { renekton: 0.6 };
+// When planting starts: Renekton enters his channel pose at 0.6 s (blade would cross him);
+// Mordekaiser's slam lands at 1.1 s (the mace head would sink below the floor until 1.5 s).
+const PLANT_START = { renekton: 0.6, mordekaiser: 1.1 };
 const plantQuat = new THREE.Quaternion(),
   plantAxis = new THREE.Vector3(1, 0, 0),
   plantDir = new THREE.Vector3();
