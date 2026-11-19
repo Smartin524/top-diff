@@ -56,7 +56,7 @@ function writeTune(t) {
   const s = fs.readFileSync(AI, 'utf8');
   fs.writeFileSync(
     AI,
-    s.replace(/\/\*AITUNE\*\/\{.*?\}\s*\/\*END\*\//, () => '/*AITUNE*/' + JSON.stringify(t) + '/*END*/')
+    s.replace(/\/\*AITUNE\*\/\{.*?\}\s*\/\*END\*\//, () => '/*AITUNE*/' + JSON.stringify(t) + ' /*END*/')
   );
 }
 const round3 = v => Math.round(v * 1000) / 1000;
