@@ -39,7 +39,7 @@ function mutate(base, tried) {
   return null;
 }
 
-// 81 种对阵 × 候选执两边，按场数补齐；模式：经典为主，混一些六级和吃鸡
+// 81 种对阵 × 候选执两边，按场数补齐；模式：经典为主，混一些六级和缩圈
 function makeJobs(base, cand, total, seed0) {
   const jobs = []; let id = 0;
   while (jobs.length < total) for (let i = 0; i < 81 && jobs.length < total; i++) {
