@@ -661,17 +661,20 @@ function solveWeaponHand(arm, weapon, socket, side) {
 // Grounded recall props keep the real tip on the floor, then solve the hand to the hilt.
 const PLANTED_RECALL = ['garen', 'aatrox', 'mordekaiser', 'renekton'];
 const PLANT_DOWN = { renekton: [0.25, -1, 0.3] };
+// Renekton enters his channel pose at 0.6 s; plant the blade as it starts so it never crosses him.
+const PLANT_START = { renekton: 0.6 };
 const plantQuat = new THREE.Quaternion(),
   plantAxis = new THREE.Vector3(1, 0, 0),
   plantDir = new THREE.Vector3();
 function posePlantedRecall(e, u, m) {
-  if (!(e.recall > 0) || !PLANTED_RECALL.includes(e.kind) || 8 - e.recall < 1.5) {
+  const start = PLANT_START[e.kind] ?? 1.5;
+  if (!(e.recall > 0) || !PLANTED_RECALL.includes(e.kind) || 8 - e.recall < start) {
     return;
   }
   const tipLength = TRAIL_TIPS[e.kind];
   // Slide from the hand-held position to the planted one instead of snapping (0.4 s).
   const held = u.wp.position.clone(),
-    k = motionEase((8 - e.recall - 1.5) / 0.4);
+    k = motionEase((8 - e.recall - start) / 0.4);
   // Renekton's channel pose holds the blade level through his chest: stand it on its tip instead.
   const down = PLANT_DOWN[e.kind];
   if (down) {

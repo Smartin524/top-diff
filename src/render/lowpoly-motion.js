@@ -327,7 +327,9 @@ function samplePose(e, u) {
   const a = Math.floor(frame) * 33,
     b = Math.min(a + 33, bytes.length - 33);
   const mix = frame - Math.floor(frame);
-  const weight = rig.time === undefined ? 1 : 1 - Math.exp(-35 * clamp(G.t - rig.time, 0, 0.2));
+  // Recall poses are slow and far from combat poses: ease into them over ~0.3 s instead of ~0.1 s.
+  const rate = e.recall > 0 ? 9 : 35;
+  const weight = rig.time === undefined ? 1 : 1 - Math.exp(-rate * clamp(G.t - rig.time, 0, 0.2));
   rig.time = G.t;
   for (let j = 0; j < 11; j++) {
     const i = j * 3,
