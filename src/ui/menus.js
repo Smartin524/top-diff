@@ -80,6 +80,12 @@ function bindInterface() {
     toggleSnd();
     $('sndBtn').blur();
   };
+  $('musicBtn').onclick = () => {
+    SND.music = !SND.music;
+    saveOpt('lane_music', SND.music ? '1' : '0');
+    optLabels();
+    $('musicBtn').blur();
+  };
   $('vol').value = Math.round(SND.vol * 100);
   $('volV').textContent = $('vol').value + '%';
   $('vol').oninput = e => {
@@ -121,6 +127,8 @@ function saveOpt(k, v) {
 function optLabels() {
   $('sndBtn').textContent = SND.on ? '开' : '关';
   $('sndBtn').classList.toggle('off', !SND.on);
+  $('musicBtn').textContent = SND.music ? '开' : '关';
+  $('musicBtn').classList.toggle('off', !SND.music);
   $('qBtn').textContent = V.q === 'high' ? '高' : '流畅';
   $('lhBtn').textContent = V.lh ? '开' : '关';
   $('lhBtn').classList.toggle('off', !V.lh);

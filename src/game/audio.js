@@ -1,10 +1,11 @@
 'use strict';
 // Procedural sound: synth voices, ambience and skill sound mapping.
 
-const SND = { ctx: null, on: true, vol: 0.8, last: {} };
+const SND = { ctx: null, on: true, music: true, vol: 0.8, last: {} };
 
 try {
   SND.on = localStorage.getItem('lane_snd') !== '0';
+  SND.music = localStorage.getItem('lane_music') !== '0';
   const v = localStorage.getItem('lane_vol');
   if (v !== null && v !== '' && !isNaN(+v)) {
     SND.vol = Math.max(0, Math.min(1, +v / 100));
@@ -54,6 +55,7 @@ function sndInit() {
     SND.rev.connect(wet);
     wet.connect(SND.master);
     ambInit();
+    musicInit();
     if (!SND.on) {
       c.suspend();
     }
@@ -91,11 +93,109 @@ function ambInit() {
   SND.amb = { wind: loop('lowpass', 360, 0.6), birdT: 5 };
 }
 
+// ---- Ambient background music, synthesised (no audio files) ----
+// A slow minor-key loop: soft detuned pad chords (8 s each, long attack/release, low-passed)
+// with an occasional plucked chord tone on top, sent through the shared reverb. Quiet by design
+// so effects stay readable; follows the master volume and its own on/off setting.
+const MUSIC = {
+  // Dm - Bb - F - C, then Dm - Gm - Bb - A (MIDI note numbers)
+  chords: [
+    [50, 57, 62, 65],
+    [46, 53, 58, 62],
+    [41, 53, 57, 60],
+    [48, 55, 60, 64],
+    [50, 57, 62, 65],
+    [43, 55, 58, 62],
+    [46, 53, 58, 65],
+    [45, 52, 57, 61]
+  ],
+  bar: 8,
+  level: 0.07
+};
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+function musicInit() {
+  const c = SND.ctx;
+  SND.mus = { gain: c.createGain(), next: 0, i: 0, pluckT: 0 };
+  SND.mus.gain.gain.value = 0;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1600;
+  SND.mus.gain.connect(lp);
+  lp.connect(SND.master);
+  lp.connect(SND.rev);
+}
+function musicPad(notes, t0, len) {
+  const c = SND.ctx,
+    M = SND.mus;
+  for (const n of notes) {
+    for (const det of [-6, 6]) {
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.type = n < 52 ? 'sine' : 'triangle';
+      o.frequency.value = midiHz(n);
+      o.detune.value = det;
+      const peak = (n < 52 ? 0.5 : 0.22) / notes.length;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(peak, t0 + 2.2);
+      g.gain.setValueAtTime(peak, t0 + len - 1.5);
+      g.gain.linearRampToValueAtTime(0, t0 + len + 1.5);
+      o.connect(g);
+      g.connect(M.gain);
+      o.start(t0);
+      o.stop(t0 + len + 1.6);
+    }
+  }
+}
+function musicPluck(note, t0) {
+  const c = SND.ctx,
+    o = c.createOscillator(),
+    g = c.createGain();
+  o.type = 'sine';
+  o.frequency.value = midiHz(note);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(0.12, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0008, t0 + 1.8);
+  o.connect(g);
+  g.connect(SND.mus.gain);
+  o.start(t0);
+  o.stop(t0 + 1.9);
+}
+function musicTick() {
+  const M = SND.mus;
+  if (!M) {
+    return;
+  }
+  const c = SND.ctx,
+    t = c.currentTime;
+  M.gain.gain.setTargetAtTime(SND.music ? MUSIC.level : 0, t, 1.2);
+  if (!SND.music) {
+    M.next = 0;
+    return;
+  }
+  // Schedule one bar ahead; plucks land on a loose half-beat grid inside the current bar.
+  if (!M.next || M.next < t) {
+    M.next = t + 0.1;
+  }
+  if (M.next - t < 1) {
+    const ch = MUSIC.chords[M.i % MUSIC.chords.length];
+    musicPad(ch, M.next, MUSIC.bar);
+    for (let k = 0; k < 4; k++) {
+      if (Math.random() < 0.55) {
+        const note = ch[1 + Math.floor(Math.random() * 3)] + 12 * (Math.random() < 0.5 ? 1 : 2);
+        musicPluck(note, M.next + 1 + k * 1.75 + Math.random() * 0.3);
+      }
+    }
+    M.next += MUSIC.bar;
+    M.i++;
+  }
+}
+
 function ambTick(dt, on) {
   const A = SND.amb;
   if (!A || !SND.ctx || SND.ctx.state !== 'running') {
     return;
   }
+  musicTick();
   const t = SND.ctx.currentTime;
   let w = 0;
   if (on && G) {

@@ -123,7 +123,8 @@ function updHud() {
     $('resFill').style.background = '#4f8f78';
     $('resTxt').textContent = p.shield > 0 ? '护盾 ' + Math.round(p.shield) : '护盾储备 ' + Math.round(p.pot);
   }
-  setW($('xpFill'), p.lvl >= 18 ? 100 : (p.xp / need(p.lvl)) * 100);
+  // Vertical XP bar beside the portrait: fills bottom-up.
+  $('xpFill').style.height = (p.lvl >= 18 ? 100 : clamp((p.xp / need(p.lvl)) * 100, 0, 100)) + '%';
   for (let i = 0; i < 4; i++) {
     const cd = p.cds[i],
       rk = p.ranks[i],
