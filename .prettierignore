@@ -1,0 +1,5 @@
+vendor/
+dist/
+src/pose-samples.js
+index.html
+*.md

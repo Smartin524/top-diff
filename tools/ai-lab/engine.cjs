@@ -5,12 +5,21 @@ const THREE = require(path.join(__dirname, '../../vendor/three.min.js'));
 
 module.exports = function makeEngine(htmlPath) {
   const html = fs.readFileSync(htmlPath, 'utf8');
-  const source = [...html.matchAll(/<script>\s*([\s\S]*?)<\/script>/g)].map(m => m[1])
-    .filter(c => !c.includes('THREE.REVISION') && !/^\/\*\*?\s*\n?\s*\*?\s*@license/.test(c)).join('\n;\n');
-  const cut = source.lastIndexOf('initRender();if(V.q');
-  if (cut < 0) throw Error('找不到 initRender 入口，打包格式变了');
+  // Each inlined script carries data-src (older bundles: none). Skip Three.js and the
+  // browser entry point (src/main.js), which starts rendering and the frame loop.
+  const blocks = [...html.matchAll(/<script(?: data-src="([^"]*)")?>\s*([\s\S]*?)<\/script>/g)]
+    .map(m => ({src: m[1], code: m[2]}))
+    .filter(b => !b.code.includes('THREE.REVISION') && !/^\/\*\*?\s*\n?\s*\*?\s*@license/.test(b.code));
+  let source;
+  if (blocks.some(b => b.src)) source = blocks.filter(b => b.src !== 'src/main.js').map(b => b.code).join('\n;\n');
+  else {
+    const all = blocks.map(b => b.code).join('\n;\n'), cut = all.search(/\binitRender\(\);(?![\s\S]*\binitRender\(\);)/);
+    if (cut < 0) throw Error('找不到 initRender 入口，打包格式变了');
+    source = all.slice(0, cut);
+  }
+  // main.js also defines startMatch; the engine starts games through newGame instead.
   const {window, document} = parseHTML(html);
-  const boot = new Function('THREE', 'window', 'document', 'localStorage', 'requestAnimationFrame', source.slice(0, cut) + `
+  const boot = new Function('THREE', 'window', 'document', 'localStorage', 'requestAnimationFrame', source + `
   SND.on=false;fx=()=>{};text=()=>{};impact=()=>{};sfx=()=>{};say=()=>{};
   let stats;
   const kill0=kill;kill=function(src,tgt){if(!SIM&&tgt.type==='hero'){stats.deaths[tgt.team]++;const k=enemyHero(tgt);if(!stats.firstKill&&(src===k||G.t-tgt.lastHeroDmg<10))stats.firstKill={t:G.t,team:k.team,lv:[G.player.lvl,G.ai.lvl],storm:!!tgt.stormDeath}}return kill0(src,tgt)};

@@ -1,5 +1,5 @@
 // 自对弈调参：每轮随机改 1~2 个 AITUNE 参数，让“候选”和“现役”两套参数在全部英雄对阵上互打（两边各执一次）。
-// 候选明显更强就再复核一轮，通过后写回 src/ai.js、打包、跑测试、提交并推送。
+// 候选明显更强就再复核一轮，通过后写回 src/ai/config.js、打包、跑测试、提交并推送。
 // 用法：node tools/ai-lab/tuner.cjs --hours=8 --work=/某个目录 [--games=324] [--push]
 const fs = require('fs'), path = require('path'), {execSync} = require('child_process');
 const runJobs = require('./pool.cjs');
@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '../..');
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const HOURS = +arg('hours', 8), WORK = path.resolve(arg('work', path.join(ROOT, '.ai-lab'))), GAMES = +arg('games', 324);
 const PUSH = process.argv.includes('--push');
-const AI = path.join(ROOT, 'src/ai.js'), DIST = path.join(ROOT, 'dist/Top Diff.html'), REPORT = path.join(__dirname, 'REPORT.md');
+const AI = path.join(ROOT, 'src/ai/config.js'), DIST = path.join(ROOT, 'dist/Top Diff.html'), REPORT = path.join(__dirname, 'REPORT.md');
 const HEROES = ['rage', 'bleed', 'blade', 'iron', 'wm', 'duel', 'tryn', 'garen', 'sett'];
 // 参数范围：[最小, 最大, 步长]
 const SPACE = {lvlW: [0, .5, .05], spikeK: [0, 2, .25], raceLead: [0, .3, .05], raceBack: [0, .5, .05], powerW: [.2, 1.2, .1],
@@ -20,8 +20,8 @@ const LOG = path.join(WORK, 'lab.log');
 const log = s => { const line = `[${new Date().toISOString().slice(0, 19)}] ${s}`; console.log(line); fs.appendFileSync(LOG, line + '\n'); };
 const sh = (c, o = {}) => execSync(c, {cwd: ROOT, stdio: 'pipe', encoding: 'utf8', timeout: 600000, ...o});
 
-function readTune() { const m = fs.readFileSync(AI, 'utf8').match(/\/\*AITUNE\*\/(\{.*?\})\/\*END\*\//); if (!m) throw Error('src/ai.js 里找不到 AITUNE'); return JSON.parse(m[1]); }
-function writeTune(t) { const s = fs.readFileSync(AI, 'utf8'); fs.writeFileSync(AI, s.replace(/\/\*AITUNE\*\/\{.*?\}\/\*END\*\//, () => '/*AITUNE*/' + JSON.stringify(t) + '/*END*/')); }
+function readTune() { const m = fs.readFileSync(AI, 'utf8').match(/\/\*AITUNE\*\/(\{.*?\})\s*\/\*END\*\//); if (!m) throw Error('src/ai/config.js 里找不到 AITUNE'); return JSON.parse(m[1]); }
+function writeTune(t) { const s = fs.readFileSync(AI, 'utf8'); fs.writeFileSync(AI, s.replace(/\/\*AITUNE\*\/\{.*?\}\s*\/\*END\*\//, () => '/*AITUNE*/' + JSON.stringify(t) + '/*END*/')); }
 const round3 = v => Math.round(v * 1000) / 1000;
 let rng = (Date.now() ^ 0x9e3779b9) >>> 0; const rand = () => (rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 4294967296;
 
@@ -66,7 +66,7 @@ function report(entry) {
 }
 
 function commitAndPush(msg) {
-  sh('git add src/ai.js tools/ai-lab/REPORT.md');
+  sh('git add src/ai/config.js tools/ai-lab/REPORT.md');
   sh(`git commit -q -m ${JSON.stringify(msg)} -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"`);
   if (PUSH) { try { sh('git push -q origin HEAD'); log('已推送'); } catch (e) { log('推送失败（稍后再推）：' + String(e.stderr || e).slice(0, 300)); } }
 }
@@ -99,7 +99,7 @@ function commitAndPush(msg) {
           log(`  ✔ 采用（第 ${accepted} 次）`);
         } catch (e) {
           log('  采用后打包/测试/提交失败，回退：' + String(e.stderr || e.stdout || e).slice(0, 400));
-          try { sh('git checkout -- src/ai.js tools/ai-lab/REPORT.md'); } catch {}
+          try { sh('git checkout -- src/ai/config.js tools/ai-lab/REPORT.md'); } catch {}
           base = readTune(); build(); fs.copyFileSync(DIST, html);
         }
       }

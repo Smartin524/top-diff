@@ -5,9 +5,13 @@ import vm from 'node:vm';
 
 function createLane() {
  const context = vm.createContext({assert, performance, recordHeroCast() {}});
- for (const file of ['game', 'ai', 'ui']) {
-  const src = readFileSync(new URL('../src/' + file + '.js', import.meta.url), 'utf8');
-  vm.runInContext(src, context, {filename: file + '.js'});
+ // Load the simulation, AI and UI scripts in index.html order (no renderer, input or entry point).
+ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+ const files = [...html.matchAll(/<script src="(src\/[^"]+)"><\/script>/g)].map(m => m[1])
+  .filter(f => /^src\/(core|data|game|heroes|ai|ui)\//.test(f) && f !== 'src/ui/input.js');
+ for (const file of files) {
+  const src = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  vm.runInContext(src, context, {filename: file});
  }
  const run = code => vm.runInContext(code, context);
  run(`
