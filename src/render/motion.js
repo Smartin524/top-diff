@@ -670,7 +670,7 @@ const PLANT_RECALL = {
   garen: { dir: [0.15, -1, 0.1] },
   aatrox: { dir: [0.15, -1, 0.15] },
   // the slam lands at 1.1 s; planting then keeps the mace head from sinking below the floor
-  mordekaiser: { start: 1.1, dir: [0.2, -1, 0.15], at: [62, 22] },
+  mordekaiser: { start: 1.1, dir: [0.2, -1, 0.15], at: [100, 30] },
   // channel pose would hold the blade level through his chest: stand it on its tip instead
   renekton: { start: 0.6, dir: [0.25, -1, 0.3] },
   // the rapier stays point-down in front through the channel wind-up
@@ -678,7 +678,7 @@ const PLANT_RECALL = {
   // lean on the lamppost: base on the floor at his side, lamp up, hand halfway up the pole
   // the clip stabs the sword into the ground for a moment: rest it point-down there instead
   tryndamere: { start: 1.55, end: 4.45, dir: [0.2, -1, 0.15] },
-  jax: { start: 0.45, dir: [0.12, 1, 0.1], ground: -60, at: [30, 55], grip: 150 }
+  jax: { start: 0.2, dir: [0.12, 1, 0.1], ground: -60, at: [30, 55], grip: 150 }
 };
 const plantQuat = new THREE.Quaternion(),
   plantAxis = new THREE.Vector3(1, 0, 0),
