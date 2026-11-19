@@ -92,6 +92,7 @@ tests/         node --test 单元测试
 | 模型入口、骨架比例、武器缩放 | `render/models.js`：`makeModel`、`RIG`、`WSC` |
 | 动作 | `render/lowpoly-motion.js`：`heroClips`；`render/pose-samples.js`：`POSE_SAMPLES`；`render/motion.js`：`MOTION_IDLE`、`HERO_GAIT`、`recordHeroCast` 的出手时间、`heroMotion`、`TRAIL_*` |
 | 界面图标、配色 | `ui/icons.js`：`HERO_PORTRAIT`、`HERO_STYLE` |
+| 技能形状预览（悬停技能图标） | `render/frame.js`：`SKILL_SHAPES`，数值要和 `heroes/<代号>.js` 里 `G.delayed` 的指示器一致 |
 
 用 `grep -rn "'<代号>'" src` 能找到其余零散的特判。还有三处用代号拼字符串查表，grep 代号时搜不到，改代号或加英雄时别漏：技能图标 `ICONS['<代号>0'…'<代号>3']`（`ui/icons.js`，按 `p.kind + i` 查），普攻音效 `'aa_' + kind`，动作调整 `CLIP_TUNE['<代号>/<动作名>']`（`render/lowpoly-motion.js`）。
 

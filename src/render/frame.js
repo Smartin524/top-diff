@@ -112,6 +112,126 @@ function realmRender(t) {
   V.realmRing.material.opacity = R ? 0.75 + 0.25 * pulse : 0.6;
 }
 
+// Ground shapes previewed while hovering a skill icon. Keep the numbers in sync with the
+// G.delayed telegraphs in src/heroes/<champion>.js (same fields as teleShape). self: centred
+// on the caster, not aimed.
+const SKILL_SHAPES = {
+  aatrox: {
+    0: h =>
+      [
+        { shape: 'rect', len: 625, w: 190, s0: 470 },
+        { shape: 'cone', r: 500, half: 0.6, s0: 350 },
+        { shape: 'circ', r: 300, ox: 200, sr: 170 }
+      ][h.qN || 0],
+    1: () => ({ shape: 'trap', len: 825, w0: 180, w: 400 })
+  },
+  darius: {
+    0: () => ({ shape: 'ring', inner: 240, r: 460, self: true }),
+    2: () => ({ shape: 'cone', r: 535, half: 0.44 })
+  },
+  fiora: { 1: () => ({ shape: 'rect', len: 750, w: 140 }) },
+  mordekaiser: {
+    0: () => ({ shape: 'rect', len: 675, w: 200 }),
+    2: () => ({ shape: 'rect', len: 700, w: 200 })
+  },
+  sett: { 1: () => ({ shape: 'trap', len: SETT.wRange, w0: SETT.wNear, w: SETT.wFar }) }
+};
+function skillPreview(p, spec) {
+  const key = spec ? JSON.stringify(spec) : '';
+  if (V.preview?.key !== key) {
+    if (V.preview) {
+      scene.remove(V.preview.g);
+    }
+    V.preview = null;
+    if (spec) {
+      const g = new THREE.Group();
+      teleShape(g, spec, 0x7fc4ff).material.opacity = 0.3;
+      scene.add(g);
+      V.preview = { key, g };
+    }
+  }
+  if (!V.preview) {
+    return;
+  }
+  V.preview.g.position.set(p.x, 9, p.y);
+  V.preview.g.rotation.y = spec.self ? 0 : -Math.atan2(V.mouse.wy - p.y, V.mouse.wx - p.x);
+}
+
+// Ground shape of a skill (shared by hit telegraphs and the hover preview). d: {shape, ...}
+//   rect {len, w, s0?}  cone {r, half, s0?}  circ {r, ox, sr?}  trap {len, w0, w}  ring {inner, r}
+// Built along +X from the caster; s0/sr mark the bonus sweet spot. Returns the fill mesh.
+function trapShape(d) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -d.w0 / 2);
+  sh.lineTo(d.len, -d.w / 2);
+  sh.lineTo(d.len, d.w / 2);
+  sh.lineTo(0, d.w0 / 2);
+  sh.lineTo(0, -d.w0 / 2);
+  return sh;
+}
+function teleShape(m, d, col) {
+  const sweet = 0xffe37a,
+    sw = basic(sweet, 0.45);
+  let fill;
+  if (d.shape === 'trap') {
+    fill = P(flat(new THREE.ShapeGeometry(trapShape(d))), basic(col, 0.2), 0, 0, 0, m);
+    teleOutline(
+      m,
+      [
+        [0, -d.w0 / 2],
+        [d.len, -d.w / 2],
+        [d.len, d.w / 2],
+        [0, d.w0 / 2]
+      ],
+      col
+    );
+  } else if (d.shape === 'rect') {
+    fill = P(flat(new THREE.PlaneGeometry(d.len, d.w)), basic(col, 0.2), d.len / 2, 0, 0, m);
+    teleOutline(
+      m,
+      [
+        [0, -d.w / 2],
+        [d.len, -d.w / 2],
+        [d.len, d.w / 2],
+        [0, d.w / 2]
+      ],
+      col
+    );
+    if (d.s0) {
+      P(flat(new THREE.PlaneGeometry(d.len - d.s0, d.w)), sw, (d.len + d.s0) / 2, 1, 0, m);
+      teleOutline(
+        m,
+        [
+          [d.s0, -d.w / 2],
+          [d.len, -d.w / 2],
+          [d.len, d.w / 2],
+          [d.s0, d.w / 2]
+        ],
+        sweet
+      );
+    }
+  } else if (d.shape === 'cone') {
+    fill = P(flat(new THREE.CircleGeometry(d.r, 24, -d.half, d.half * 2)), basic(col, 0.2), 0, 0, 0, m);
+    teleOutline(m, teleArc(0, 0, d.r, -d.half, d.half, true), col);
+    if (d.s0) {
+      P(flat(new THREE.RingGeometry(d.s0, d.r, 24, 1, -d.half, d.half * 2)), sw, 0, 1, 0, m);
+      teleOutline(m, teleArc(0, 0, d.s0, -d.half, d.half), sweet, false);
+    }
+  } else if (d.shape === 'ring') {
+    fill = P(flat(new THREE.RingGeometry(d.inner, d.r, 64)), basic(col, 0.2), 0, 0, 0, m);
+    teleOutline(m, teleArc(0, 0, d.r, -Math.PI, Math.PI), col);
+    teleOutline(m, teleArc(0, 0, d.inner, -Math.PI, Math.PI), col);
+  } else {
+    fill = P(flat(new THREE.CircleGeometry(d.r, 40)), basic(col, 0.2), d.ox || 0, 0, 0, m);
+    teleOutline(m, teleArc(d.ox || 0, 0, d.r, -Math.PI, Math.PI), col);
+    if (d.sr) {
+      P(flat(new THREE.CircleGeometry(d.sr, 28)), sw, d.ox || 0, 1, 0, m);
+      teleOutline(m, teleArc(d.ox || 0, 0, d.sr, -Math.PI, Math.PI), sweet);
+    }
+  }
+  return fill;
+}
+
 // Bright edge for ground telegraphs (pts: [x, z] in the telegraph's local frame). WebGL lines are
 // always 1 px, so the edge is a chain of thin flat strips instead.
 const teleEdge = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -242,74 +362,13 @@ function render(dt) {
           : 0xff6e6e;
       if (d.shape) {
         d._m.rotation.y = -d.ang;
-        const sw = basic(0xffe37a, 0.45);
-        if (d.shape === 'trap') {
-          const sh = new THREE.Shape();
-          sh.moveTo(0, -d.w0 / 2);
-          sh.lineTo(d.len, -d.w / 2);
-          sh.lineTo(d.len, d.w / 2);
-          sh.lineTo(0, d.w0 / 2);
-          sh.lineTo(0, -d.w0 / 2);
-          d._a = P(flat(new THREE.ShapeGeometry(sh)), basic(col, 0.2), 0, 0, 0, d._m);
-          if (d.vivid) {
-            d._p = P(flat(new THREE.ShapeGeometry(sh)), basic(col, 0.5), 0, 1, 0, d._m); // 梯形从瑟提身前逐渐长满
-            const pts = [
-                [0, -d.w0 / 2],
-                [d.len, -d.w / 2],
-                [d.len, d.w / 2],
-                [0, d.w0 / 2]
-              ].map(q => new THREE.Vector3(q[0], q[1], 0)),
-              lg = new THREE.BufferGeometry().setFromPoints(pts.concat([pts[0]]));
-            lg.rotateX(-Math.PI / 2);
-            const ln = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff }));
-            ln.position.y = 3;
-            d._m.add(ln);
-            if (d.core) {
-              P(flat(new THREE.PlaneGeometry(d.len, d.core)), basic(0xffe37a, 0.55), d.len / 2, 2, 0, d._m);
-            }
+        d._a = teleShape(d._m, d, col);
+        if (d.shape === 'trap' && d.vivid) {
+          // Sett W: the trapezoid fills in from his chest while it winds up, plus the true-damage core.
+          d._p = P(flat(new THREE.ShapeGeometry(trapShape(d))), basic(col, 0.5), 0, 1, 0, d._m);
+          if (d.core) {
+            P(flat(new THREE.PlaneGeometry(d.len, d.core)), basic(0xffe37a, 0.55), d.len / 2, 2, 0, d._m);
           }
-        } else if (d.shape === 'rect') {
-          d._a = P(flat(new THREE.PlaneGeometry(d.len, d.w)), basic(col, 0.2), d.len / 2, 0, 0, d._m);
-          teleOutline(
-            d._m,
-            [
-              [0, -d.w / 2],
-              [d.len, -d.w / 2],
-              [d.len, d.w / 2],
-              [0, d.w / 2]
-            ],
-            col
-          );
-          if (d.s0) {
-            P(flat(new THREE.PlaneGeometry(d.len - d.s0, d.w)), sw, (d.len + d.s0) / 2, 1, 0, d._m);
-            teleOutline(
-              d._m,
-              [
-                [d.s0, -d.w / 2],
-                [d.len, -d.w / 2],
-                [d.len, d.w / 2],
-                [d.s0, d.w / 2]
-              ],
-              0xffe37a
-            );
-          }
-        } else if (d.shape === 'cone') {
-          d._a = P(
-            flat(new THREE.CircleGeometry(d.r, 24, -d.half, d.half * 2)),
-            basic(col, 0.2),
-            0,
-            0,
-            0,
-            d._m
-          );
-          P(flat(new THREE.RingGeometry(d.s0, d.r, 24, 1, -d.half, d.half * 2)), sw, 0, 1, 0, d._m);
-          teleOutline(d._m, teleArc(0, 0, d.r, -d.half, d.half, true), col);
-          teleOutline(d._m, teleArc(0, 0, d.s0, -d.half, d.half), 0xffe37a, false);
-        } else {
-          d._a = P(flat(new THREE.CircleGeometry(d.r, 40)), basic(col, 0.2), d.ox, 0, 0, d._m);
-          P(flat(new THREE.CircleGeometry(d.sr, 28)), sw, d.ox, 1, 0, d._m);
-          teleOutline(d._m, teleArc(d.ox, 0, d.r, -Math.PI, Math.PI), col);
-          teleOutline(d._m, teleArc(d.ox, 0, d.sr, -Math.PI, Math.PI), 0xffe37a);
         }
       } else {
         d._a = P(flat(new THREE.RingGeometry(d.inner, d.r, 64)), basic(col, 0.2), 0, 0, 0, d._m);
@@ -375,7 +434,10 @@ function render(dt) {
     const k = V.skHover,
       r =
         k === undefined || k === null ? 0 : k === 'd' ? 400 : k === 'f' ? 600 : (SRNG[p.kind] || [])[k] || 0;
-    V.skRing.visible = p.alive && r > 0;
+    // Skill shots show their real ground shape aimed at the cursor; the rest a range circle.
+    const shape = typeof k === 'number' && p.alive ? SKILL_SHAPES[p.kind]?.[k]?.(p) : null;
+    skillPreview(p, shape);
+    V.skRing.visible = p.alive && r > 0 && !shape;
     if (r) {
       V.skRing.position.set(p.x, 7, p.y);
       V.skRing.scale.set(r, 1, r);
