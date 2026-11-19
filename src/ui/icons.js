@@ -12,31 +12,31 @@ const ICONS = (() => {
     shirt = 'M10 5l6 3 6-3 7 6-4 5-3-2v14H10V14l-3 2-4-5z',
     boot = 'M10 4h8v14l9 4v5H8z';
   return {
-    rage0: I(
+    renekton0: I(
       '#7a3b12',
       S('M6 16a10 10 0 0 1 17-7', '#ffd9a0', 3.5) +
         S('M26 16a10 10 0 0 1-17 7', '#ffd9a0', 3.5) +
         F('M24 3l1 8-8-1z', '#ffd9a0') +
         F('M8 29l-1-8 8 1z', '#ffd9a0')
     ),
-    rage1: I(
+    renekton1: I(
       '#7a2a12',
       F('M16 3l3 8 8-3-4 8 6 5-8 1 1 8-6-6-6 6 1-8-8-1 6-5-4-8 8 3z', '#ffcf70') +
         '<circle cx="16" cy="16" r="4" fill="#fff"/>'
     ),
-    rage2: I('#8a4a12', S('M4 10h8M3 16h9M4 22h8', '#ffd9a0', 2) + F('M15 7l14 9-14 9 4-9z')),
-    rage3: I('#5a1505', F(fl, '#ff8a3c') + F('M16 16c1 3 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z', '#ffe08a')),
-    bleed0: I(
+    renekton2: I('#8a4a12', S('M4 10h8M3 16h9M4 22h8', '#ffd9a0', 2) + F('M15 7l14 9-14 9 4-9z')),
+    renekton3: I('#5a1505', F(fl, '#ff8a3c') + F('M16 16c1 3 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z', '#ffe08a')),
+    darius0: I(
       '#1f3350',
       '<circle cx="16" cy="16" r="10" fill="none" stroke="#cfd8e3" stroke-width="5"/><circle cx="16" cy="16" r="3" fill="#5d7aa3"/>' +
         F('M23 2l7 7-8 2z')
     ),
-    bleed1: I('#3a2030', S('M6 26L26 6', '#fff', 3.5) + S('M7 9l7 5M18 18l7 5', '#e5484d', 3)),
-    bleed2: I(
+    darius1: I('#3a2030', S('M6 26L26 6', '#fff', 3.5) + S('M7 9l7 5M18 18l7 5', '#e5484d', 3)),
+    darius2: I(
       '#1f3350',
       S('M23 5v13a6.5 6.5 0 0 1-13 0v-2', '#cfd8e3', 3.5) + F('M3 18l7-8 7 8z', '#cfd8e3')
     ),
-    bleed3: I(
+    darius3: I(
       '#5a0f18',
       F('M8 3h4v26H8z', '#8a6a3a') +
         F('M12 5c10 0 15 6 15 11H12z', '#e6ecf2') +
@@ -95,58 +95,58 @@ const ICONS = (() => {
     ),
     boots: I('#3a2a18', F(boot, '#b07a3a') + F('M8 25h19v3H8z', '#5a3a18')),
     boots2: I('#2a3340', F(boot, '#9aa7b5') + F('M8 25h19v3H8z', '#4d5966') + F('M10 8h8v3h-8z', '#ffd76a')),
-    tryn0: I(
+    tryndamere0: I(
       '#3a1214',
       F('M16 4c5 6 9 10 9 15a9 9 0 0 1-18 0c0-5 4-9 9-15z', '#e5383b') +
         F('M14 14h4v4h4v4h-4v4h-4v-4h-4v-4h4z', '#fff')
     ),
-    tryn1: I(
+    tryndamere1: I(
       '#3a1c12',
       F('M5 12h6l8-6v20l-8-6H5z', '#ffb04a') + S('M23 10q4 6 0 12M26 7q6 9 0 18', '#ffd27a', 2.2)
     ),
-    tryn2: I(
+    tryndamere2: I(
       '#2a1a10',
       '<circle cx="16" cy="16" r="11" fill="none" stroke="#ffb04a" stroke-width="3" stroke-dasharray="14 6"/>' +
         S('M8 24L24 8', '#e9eef5', 3.5)
     ),
-    tryn3: I(
+    tryndamere3: I(
       '#2a0508',
       F('M16 3l3 8h8l-6 5 2 9-7-5-7 5 2-9-6-5h8z', '#ff3b2b') + F('M13 14h6v8h-6z', '#ffe37a')
     ),
-    wm0: I(
+    jax0: I(
       '#2b1d0e',
       S('M5 25Q10 6 26 9', '#ffd27a', 3) + F('M25 4l4 6-7 1z', '#ffd27a') + S('M6 28l6-6', '#cfd6dd', 3)
     ),
-    wm1: I(
+    jax1: I(
       '#2b1d0e',
       S('M6 27L22 11', '#a07a4a', 3.5) +
         '<circle cx="24" cy="9" r="6" fill="#8fd0ff"/><circle cx="24" cy="9" r="2.5" fill="#fff"/>'
     ),
-    wm2: I(
+    jax2: I(
       '#1d2a33',
       '<circle cx="16" cy="16" r="11" fill="none" stroke="#cfe8ff" stroke-width="3" stroke-dasharray="8 4"/>' +
         F('M16 9l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z', '#ffd27a')
     ),
-    wm3: I(
+    jax3: I(
       '#2b1d0e',
       S('M6 26L26 6', '#cfd6dd', 3) +
         S('M6 6l20 20', '#cfd6dd', 3) +
         '<circle cx="16" cy="16" r="5" fill="#ffd27a"/>'
     ),
-    duel0: I(
+    fiora0: I(
       '#16263a',
       S('M4 16h19', '#e9f2ff', 2.5) + F('M23 12l7 4-7 4z', '#e9f2ff') + S('M4 9h8M4 23h8', '#7fb4d8', 2)
     ),
-    duel1: I(
+    fiora1: I(
       '#16263a',
       F('M16 4l10 5v8c0 6-5 9-10 11-5-2-10-5-10-11V9z', '#7fb4d8') + S('M10 22L22 10', '#fff', 2.5)
     ),
-    duel2: I(
+    fiora2: I(
       '#16263a',
       S('M5 10h16M5 16h20M5 22h16', '#e9f2ff', 2.2) +
         F('M21 7l5 3-5 3zM25 13l5 3-5 3zM21 19l5 3-5 3z', '#ffe37a')
     ),
-    duel3: I(
+    fiora3: I(
       '#0e1826',
       F('M16 2l3 4-3 4-3-4zM16 22l3 4-3 4-3-4zM2 16l4-3 4 3-4 3zM22 16l4-3 4 3-4 3z', '#ffe37a') +
         '<circle cx="16" cy="16" r="4" fill="#9fe8ff"/>'
@@ -162,32 +162,32 @@ const ICONS = (() => {
       S('M8 27L21 10', '#8a6a3a', 3.5) +
         '<circle cx="23" cy="8" r="5" fill="#b08aff"/><circle cx="23" cy="8" r="2" fill="#fff"/>'
     ),
-    blade0: I(
+    aatrox0: I(
       '#5a0f14',
       S('M5 26L19 5', '#ff9a8a', 3) + S('M11 28L26 6', '#fff', 3.5) + S('M19 28L29 13', '#ff9a8a', 3)
     ),
-    blade1: I(
+    aatrox1: I(
       '#3a0f14',
       '<g fill="none" stroke="#ffb0a0" stroke-width="3"><ellipse cx="8" cy="24" rx="4.5" ry="3" transform="rotate(-45 8 24)"/><ellipse cx="16" cy="16" rx="4.5" ry="3" transform="rotate(-45 16 16)"/><ellipse cx="24" cy="8" rx="4.5" ry="3" transform="rotate(-45 24 8)"/></g>'
     ),
-    blade2: I('#5a0f14', F('M3 16l13-9-3 7h15l-5 2 5 2H13l3 7z', '#ffc0b0')),
-    blade3: I(
+    aatrox2: I('#5a0f14', F('M3 16l13-9-3 7h15l-5 2 5 2H13l3 7z', '#ffc0b0')),
+    aatrox3: I(
       '#2a0508',
       F('M16 5l4 9 9-7-4 17-9-6-9 6L3 7l9 7z', '#ff3b3b') + '<circle cx="16" cy="15" r="3" fill="#ffd0a0"/>'
     ),
-    iron0: I(
+    mordekaiser0: I(
       '#14302a',
       F('M14 2h4v15h-4z', '#8a8f96') +
         F('M16 11l4 5h-8zM5 22l5-4v8zM27 22l-5-4v8zM16 32l-4-4h8z', '#cfd6dd') +
         '<circle cx="16" cy="22" r="7" fill="#b9c2cc"/><circle cx="16" cy="22" r="3" fill="#7dffb0"/>'
     ),
-    iron1: I(
+    mordekaiser1: I(
       '#14302a',
       F('M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z', '#7dffb0') +
         F('M16 8l6 2.2V15c0 4-2.5 7-6 9-3.500-2-6-5-6-9v-4.800z', '#14302a')
     ),
-    iron2: I('#14302a', S('M28 7L13 16l15 9', '#7dffb0', 3.5) + F('M3 16l9-7v14z')),
-    iron3: I(
+    mordekaiser2: I('#14302a', S('M28 7L13 16l15 9', '#7dffb0', 3.5) + F('M3 16l9-7v14z')),
+    mordekaiser3: I(
       '#0a1a16',
       '<circle cx="16" cy="16" r="12" fill="none" stroke="#7dffb0" stroke-width="2.500"/><circle cx="16" cy="14" r="6.500" fill="#b8ffd9"/>' +
         F('M13 19h6v5h-6z', '#b8ffd9') +
