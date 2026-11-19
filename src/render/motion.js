@@ -658,40 +658,53 @@ function solveWeaponHand(arm, weapon, socket, side) {
   arm.f.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), forearm);
 }
 
-// Grounded recall props keep the real tip on the floor, then solve the hand to the hilt.
-const PLANTED_RECALL = ['garen', 'aatrox', 'mordekaiser', 'renekton'];
-const PLANT_DOWN = { renekton: [0.25, -1, 0.3] };
-// When planting starts: Renekton enters his channel pose at 0.6 s (blade would cross him);
-// Mordekaiser's slam lands at 1.1 s (the mace head would sink below the floor until 1.5 s).
-const PLANT_START = { renekton: 0.6, mordekaiser: 1.1 };
+// Grounded recall props: during recall the weapon rests on the floor and the hand holds it, so
+// sampled recall clips never swing it through the body or into the ground.
+//   start  seconds into recall when it starts sliding into place (0.4 s ease)
+//   dir    weapon direction in torso space (default: keep the clip's direction)
+//   ground point along the weapon (+X from the grip) that touches the floor (default: the tip)
+//   at     torso-space [x, z] of that floor point before adjustment (default [38, 0], in front)
+//   grip   point along the weapon the right hand holds (default 0, the hilt)
+const PLANT_RECALL = {
+  garen: {},
+  aatrox: {},
+  // the slam lands at 1.1 s; planting then keeps the mace head from sinking below the floor
+  mordekaiser: { start: 1.1 },
+  // channel pose would hold the blade level through his chest: stand it on its tip instead
+  renekton: { start: 0.6, dir: [0.25, -1, 0.3] },
+  // the rapier stays point-down in front through the channel wind-up
+  fiora: { start: 0.1, dir: [0.2, -1, 0.15] },
+  // lean on the lamppost: base on the floor at his side, lamp up, hand halfway up the pole
+  jax: { start: 0.45, dir: [0.12, 1, 0.1], ground: -60, at: [30, 55], grip: 150 }
+};
 const plantQuat = new THREE.Quaternion(),
   plantAxis = new THREE.Vector3(1, 0, 0),
   plantDir = new THREE.Vector3();
 function posePlantedRecall(e, u, m) {
-  const start = PLANT_START[e.kind] ?? 1.5;
-  if (!(e.recall > 0) || !PLANTED_RECALL.includes(e.kind) || 8 - e.recall < start) {
+  const cfg = PLANT_RECALL[e.kind];
+  const start = cfg?.start ?? 1.5;
+  if (!(e.recall > 0) || !cfg || 8 - e.recall < start) {
     return;
   }
-  const tipLength = TRAIL_TIPS[e.kind];
+  const ground = cfg.ground ?? TRAIL_TIPS[e.kind];
   // Slide from the hand-held position to the planted one instead of snapping (0.4 s).
   const held = u.wp.position.clone(),
     k = motionEase((8 - e.recall - start) / 0.4);
-  // Renekton's channel pose holds the blade level through his chest: stand it on its tip instead.
-  const down = PLANT_DOWN[e.kind];
-  if (down) {
-    plantQuat.setFromUnitVectors(plantAxis, plantDir.set(...down).normalize());
+  if (cfg.dir) {
+    plantQuat.setFromUnitVectors(plantAxis, plantDir.set(...cfg.dir).normalize());
     u.wp.quaternion.slerp(plantQuat, k);
   }
-  u.wp.position.x = 38;
-  u.wp.position.z = 0;
+  const [ax, az] = cfg.at || [38, 0];
+  u.wp.position.x = ax;
+  u.wp.position.z = az;
   m.updateWorldMatrix(true, true);
-  const tip = u.wp.localToWorld(new THREE.Vector3(tipLength, 0, 0));
+  const tip = u.wp.localToWorld(new THREE.Vector3(ground, 0, 0));
   const target = u.up.worldToLocal(new THREE.Vector3(tip.x, 8, tip.z));
   const current = u.up.worldToLocal(tip.clone());
   u.wp.position.add(target.sub(current));
   u.wp.position.lerpVectors(held, u.wp.position, k);
   u.up.updateWorldMatrix(true, true);
-  solveWeaponHand(u.aR, u.wp, 0, 1);
+  solveWeaponHand(u.aR, u.wp, (cfg.grip || 0) * k, 1);
   u.up.updateWorldMatrix(true, true);
 }
 
