@@ -21,6 +21,14 @@ const INTENT_HOLD = { safe: 0.08, farm: 0.05, pressure: 0, allin: -0.04, push: 0
 
 const INTENT_FIGHT = { safe: 0.45, farm: 0.3, pressure: 0.12, allin: 0, push: 0.3 }; // 启发式里不在交战时开打的门槛
 
+// Defensive / trade-winning skills whose cooldown is the opening a real player waits for:
+// Jax E (Counter Strike), Fiora W (Riposte), Sett W (Haymaker shield), Garen W (Courage).
+const KEY_SKILL = { jax: 2, fiora: 1, sett: 1, garen: 1 };
+// Is h's key skill on cooldown (and not active right now)? Returns false for heroes without one.
+function keySkillDown(h) {
+  const i = KEY_SKILL[h.kind];
+  return i !== undefined && h.ranks[i] > 0 && h.cds[i] > 1.5 && !(h.ce > 0) && !(h.parry > 0);
+}
 function laneAdvantage(me, foe) {
   const hpP = me.hp / me.maxHp,
     fP = foe.hp / foe.maxHp;
@@ -37,6 +45,14 @@ function laneAdvantage(me, foe) {
     if (me.ranks[i] > 0 && me.cds[i] > 3) {
       a -= i === 3 ? 0.12 : 0.05;
     }
+  }
+  // keyCd: weigh the opponent's key skill cooldown far more than an ordinary skill (and our own too).
+  const keyW = TN(me, 'keyCd') || 0;
+  if (keyW && keySkillDown(foe)) {
+    a += keyW;
+  }
+  if (keyW && keySkillDown(me)) {
+    a -= keyW;
   }
   if (foe.sums[0] > 0) {
     a += 0.1;
@@ -92,9 +108,11 @@ function laneIntent(me, foe, seen) {
   }
   const cur = me.aiIntent;
   // 承诺：没到期就不换，除非局面剧变（对面离线、或者从稳到凶跨了两档）
+  const keyOpen = TN(me, 'keyCd') && keySkillDown(foe) && INTENT_ORDER[want] > INTENT_ORDER[cur || 'farm'];
   if (
     cur &&
     cur !== want &&
+    !keyOpen &&
     G.t < (me.aiIntentUntil || 0) &&
     want !== 'push' &&
     cur !== 'push' &&
