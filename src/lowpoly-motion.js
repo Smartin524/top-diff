@@ -1,0 +1,299 @@
+const heroClips = {
+  blade: {
+    idle: 'Sheathe_Idle',
+    run: 'Sheathe_Run_Slow',
+    ready: 'Idle1',
+    combatRun: 'Run_Base',
+    attack: ['Attack2', 'Attack3'],
+    recall: 'Recall_Default',
+    skills: [
+      ['BlockCountToIdle', 'aatrox_ground_q2', 'Poppy_R_Mis_Atomic'],
+      null,
+      'Spell3',
+      'Spell4'
+    ]
+  },
+  garen: {
+    idle: 'Idle1_Base',
+    run: 'Run_Base',
+    attack: ['Attack1', 'Attack2'],
+    recall: 'Recall_Base',
+    skills: [null, null, null, 'Spell4_Base']
+  },
+  bleed: {
+    idle: 'Idle1',
+    run: 'Run',
+    attack: ['Attack1', 'Attack2'],
+    recall: 'Recall',
+    skills: ['Spell1', null, 'Spell3', 'Spell4']
+  },
+  rage: {
+    idle: 'Idle1',
+    run: 'Run',
+    attack: ['Attack1', 'Attack2'],
+    recall: 'Channel',
+    skills: ['Spell1', null, 'Spell3', 'Spell4']
+  },
+  iron: {
+    idle: 'Idle.anm',
+    ready: 'Battle_Idle',
+    run: 'Walk',
+    attack: ['AutoAttack1.anm', 'Attack2'],
+    recall: 'recall.anm',
+    skills: ['Spell1', 'Spell2_Intro.anm', 'Spell3_Cast.anm', 'Spell4']
+  },
+  wm: {
+    idle: 'Idle1_Base',
+    run: 'Run_Base',
+    attack: ['Attack_1.anm', 'Attack_2.anm'],
+    recall: 'Recall',
+    skills: ['Spell1', null, 'Spell3_B_Idle.anm', 'Spell4']
+  },
+  duel: {
+    idle: 'Fiora_Idle1.anm',
+    run: 'RunWalk',
+    attack: ['Attack1', 'Attack2'],
+    recall: 'Channel',
+    skills: ['Spell1', 'Spell2', null, null]
+  },
+  sett: {
+    idle: 'Idle_Base',
+    ready: 'IdleReady',
+    run: 'Run_Base',
+    attack: ['Attack1_Start', 'Attack2_Start'],
+    recall: 'Recall',
+    skills: [null, 'Sett_spell2.anm', 'Spell3_Both', 'Spell4_Grab']
+  },
+  tryn: {
+    idle: 'Idle1',
+    run: 'Run',
+    attack: ['Attack1', 'Attack2'],
+    recall: 'Recall',
+    skills: ['Spell1', 'Spell2', 'Spell3', 'Spell4']
+  }
+};
+
+function livePose(e, rig) {
+  const set = heroClips[e.kind],
+    moving = e.moving,
+    t = G.t;
+  if (!e.alive) return { name: 'Death', once: true };
+  if (e.recall > 0) {
+    const elapsed = 8 - e.recall;
+    if (['rage', 'duel'].includes(e.kind))
+      return elapsed < 0.6 ? { name: 'Channel_Wndup', phase: elapsed / 0.6 } : { name: 'Channel' };
+    return { name: set.recall, phase: clamp(elapsed / 8, 0, 1) };
+  }
+  if (e.stun > 0 && rig.clips.has('Stunned')) return { name: 'Stunned' };
+  const cast = e._motionCast;
+  const attacking = e.wind > 0 || e.swing > 0;
+  const instantBuff = e.kind === 'tryn' && (cast?.i === 0 || cast?.i === 3);
+  if (cast && t >= cast.start && t - cast.start < cast.duration && !(attacking && instantBuff)) {
+    const elapsed = t - cast.start,
+      i = cast.i;
+    let name = set.skills[i];
+    if (e.kind === 'blade' && i === 0)
+      name = e.we > 0 ? ['Q1_Ult', 'Q2_Ult', 'Q3_Ult'][cast.stage] : name[cast.stage];
+    if (e.kind === 'wm' && i === 2 && e.ce > 0)
+      return { name: moving ? 'Spell3_Run' : 'Spell3_Idle' };
+    if (e.kind === 'iron' && i === 1 && !(e.w2 > 0)) name = 'Spell2_Consume_Shield.anm';
+    if (e.kind === 'sett' && i === 1 && e.shield > e.maxHp * 0.35) name = 'Spell2_Strong';
+    if (e.kind === 'sett' && i === 3) {
+      if (elapsed < 0.18) return { name: 'Spell4_Grab', phase: elapsed / 0.18 };
+      if (elapsed < cast.duration * 0.68)
+        return { name: 'Spell4_Dash', phase: (elapsed - 0.18) / (cast.duration * 0.68 - 0.18) };
+      return { name: 'Spell4_PowerBomb', phase: (elapsed / cast.duration - 0.68) / 0.32 };
+    }
+    if (name) {
+      let phase = elapsed / cast.duration;
+      // Keep the strike inside the game's actual damage window despite shorter casts.
+      if (cast.hit > 0 && cast.hit < cast.duration) {
+        const contact = e.kind === 'blade' && i === 0 ? [0.85, 0.65, 0.62][cast.stage] : 0.55;
+        phase =
+          elapsed < cast.hit
+            ? (contact * elapsed) / cast.hit
+            : contact + ((1 - contact) * (elapsed - cast.hit)) / (cast.duration - cast.hit);
+      }
+      return { name, phase };
+    }
+  }
+  if (e.kind === 'garen' && e.ge > 0) return { name: 'Spell3_0', phase: 1 - e.ge / GAREN.duration };
+  if (e.wind > 0 || e.swing > 0) {
+    const winding = e.wind > 0,
+      info = e._motionAttack || {};
+    const emp = winding ? e.gq > 0 || e.wBuff > 0 || e.jw > 0 || e.fe > 0 : info.emp;
+    const variant = winding ? !!e.alt : !e.alt;
+    let name = set.attack[Number(variant)];
+    if (e.kind === 'garen' && emp) name = 'Spell1';
+    if (e.kind === 'bleed' && emp) name = 'Spell2';
+    if (e.kind === 'rage' && (emp || (e.swingN > 1 && !winding)))
+      name = e.wEmp || e.swingN === 3 ? 'Spell2U' : 'Spell2';
+    if (e.kind === 'wm' && emp) name = 'Spell2';
+    if (e.kind === 'blade') {
+      if (e.we > 0) name = variant ? 'Attack2_Ult' : 'Attack1_Ult';
+      if (winding ? e.pasT <= 0 : info.passive) name = 'Passive_Attack';
+    }
+    if (e.kind === 'sett') {
+      const hand = winding ? e.settRight : info.right;
+      if (winding) rig.settEmpowered = e.sq > 0;
+      if (winding ? e.sq > 0 : rig.settEmpowered)
+        return {
+          name: hand ? 'Spell1_B' : 'Spell1_A',
+          phase: winding ? 0.45 * (1 - e.wind / e.windD) : 0.45 + 0.55 * (1 - e.swing / e.swingD)
+        };
+      name = 'Attack' + (hand ? 2 : 1) + (winding ? '_Start' : '_Hit');
+      return { name, phase: winding ? 1 - e.wind / e.windD : 1 - e.swing / e.swingD };
+    }
+    if (e.kind === 'tryn' && e.critA) name = 'Crit';
+    const contact = e.kind === 'garen' && emp ? 0.34 : 0.45;
+    return {
+      name,
+      phase: winding
+        ? contact * (1 - e.wind / e.windD)
+        : contact + (1 - contact) * (1 - e.swing / e.swingD)
+    };
+  }
+  const foe = enemyHero(e),
+    near = foe?.alive && foe.seen && dist(e, foe) < 850;
+  if (near) rig.lastThreat = t;
+  const ready =
+    t - (rig.lastThreat ?? -Infinity) < 1.25 || (e.lastCombat >= 0 && t - e.lastCombat < 3);
+  if (e.kind === 'blade' && ready && !(e.we > 0))
+    return { name: moving ? 'High_guard_run' : 'High_guard' };
+  if (e.kind === 'blade' && e.we > 0) return { name: moving ? 'Run_Ult' : 'Idle_Ult_Base' };
+
+  if (e.kind === 'garen' && e.gq > 0) return { name: moving ? 'Run_Spell1' : 'Standing_Q' };
+  if (e.kind === 'bleed' && e.wBuff > 0) return { name: moving ? 'Spell2_Run' : 'Spell2_Idle' };
+  if (e.kind === 'iron' && e.w2 > 0) return { name: moving ? 'Spell2_Walk' : 'Spell2_Idle' };
+  if (e.kind === 'wm' && e.ce > 0) return { name: moving ? 'Spell3_Run' : 'Spell3_Idle' };
+  if (e.kind === 'sett' && moving && e.sqMove > 0) return { name: 'Run_Haste' };
+  return { name: moving ? (ready && set.combatRun) || set.run : (ready && set.ready) || set.idle };
+}
+
+function swordTransition(pose, rig) {
+  const high = pose.name.startsWith('High_guard');
+  const sheathed = pose.name === 'Sheathe_Idle' || pose.name === 'Sheathe_Run_Slow';
+  if (!high && !sheathed) {
+    rig.drawn = true;
+    rig.swordChange = null;
+    return pose;
+  }
+  if (rig.drawn !== undefined && rig.drawn !== high) rig.swordChange = G.t;
+  rig.drawn = high;
+  if (rig.swordChange != null) {
+    const phase = (G.t - rig.swordChange) / 0.46;
+    if (phase < 1) return { name: high ? 'idle_in_Base' : 'Sheathe', phase };
+    rig.swordChange = null;
+  }
+  return pose;
+}
+
+// Samples store eleven unit directions per frame, in actor space (+X forward).
+// Bone lengths, meshes, materials and weapon sockets belong to the local rig.
+const poseCache = new Map();
+const boneDown = new THREE.Vector3(0,-1,0);
+const bladeAxis = new THREE.Vector3(1,0,0);
+function samplePose(e,u) {
+  const library=POSE_SAMPLES[e.kind];
+  const rig=u.motionRig ||= {
+    clips:new Set(Object.keys(library)),
+    directions:Array.from({length:11},()=>new THREE.Vector3()),
+    sample:new THREE.Vector3()
+  };
+  let pose=livePose(e,rig);
+  if(e.kind==='blade') pose=swordTransition(pose,rig);
+  const key=library[pose.name]?pose.name:heroClips[e.kind].idle;
+  const [duration,encoded]=library[key];
+  const cacheKey=e.kind+'/'+key;
+  if(!poseCache.has(cacheKey)) poseCache.set(cacheKey,Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
+  const bytes=poseCache.get(cacheKey);
+  if(rig.key!==key) {rig.start=G.t;rig.key=key;}
+  const phase=pose.phase??(((G.t-rig.start)%duration)/duration);
+  const frame=clamp(phase,0,1)*(bytes.length/33-1);
+  const a=Math.floor(frame)*33, b=Math.min(a+33,bytes.length-33);
+  const mix=frame-Math.floor(frame);
+  const weight=rig.time===undefined?1:1-Math.exp(-35*clamp(G.t-rig.time,0,.2));
+  rig.time=G.t;
+  for(let j=0;j<11;j++){
+    const i=j*3,v=rig.sample;
+    for(let k=0;k<3;k++) v.setComponent(k,bytes[a+i+k]+(bytes[b+i+k]-bytes[a+i+k])*mix-128);
+    rig.directions[j].lerp(v.normalize(),weight).normalize();
+  }
+  return rig;
+}
+const limbAxis=new THREE.Vector3(), jointInverse=new THREE.Quaternion();
+function aimLimb(upper, lower, upperDirection, lowerDirection, parentInverse){
+  limbAxis.copy(upperDirection).applyQuaternion(parentInverse);
+  upper.quaternion.setFromUnitVectors(boneDown,limbAxis);
+  jointInverse.copy(upper.quaternion).invert();
+  limbAxis.copy(lowerDirection).applyQuaternion(parentInverse).applyQuaternion(jointInverse);
+  lower.quaternion.setFromUnitVectors(boneDown,limbAxis);
+}
+const torsoMatrix=new THREE.Matrix4(), torsoInverse=new THREE.Quaternion(), pelvisInverse=new THREE.Quaternion();
+const supportFoot=new THREE.Vector3();
+const forwardAxis=new THREE.Vector3(), chestAxis=new THREE.Vector3();
+function applyLowPolyPose(e,u){
+  const rig=samplePose(e,u), d=rig.directions;
+  pelvisInverse.copy(u.body.quaternion).invert();
+  forwardAxis.crossVectors(d[9],d[8]).normalize();
+  chestAxis.crossVectors(d[8],forwardAxis).normalize();
+  torsoMatrix.makeBasis(forwardAxis,chestAxis,d[8]);
+  u.up.quaternion.setFromRotationMatrix(torsoMatrix).premultiply(pelvisInverse);
+  torsoInverse.copy(u.body.quaternion).multiply(u.up.quaternion).invert();
+  for(const [side,i] of [['R',0],['L',4]]){
+    const arm=u['a'+side], leg=u['leg'+side];
+    arm.s.quaternion.identity();
+    aimLimb(arm.a,arm.f,d[i],d[i+1],torsoInverse);
+    aimLimb(leg,leg.userData.k,d[i+2],d[i+3],pelvisInverse);
+    leg.userData.an.quaternion.copy(u.body.quaternion).multiply(leg.quaternion).multiply(leg.userData.k.quaternion).invert();
+  }
+  // Plant the lower boot on the lane while retaining the raised knee and root jumps.
+  let sole=Infinity;
+  for(const leg of [u.legL,u.legR]){
+    const knee=leg.userData.k, ankle=leg.userData.an;
+    knee.updateMatrix();leg.updateMatrix();u.body.updateMatrix();
+    supportFoot.copy(ankle.position).applyMatrix4(knee.matrix).applyMatrix4(leg.matrix).applyMatrix4(u.body.matrix);
+    sole=Math.min(sole,supportFoot.y-9);
+  }
+  u.body.position.y-=sole;
+  if(u.wp) fitLowPolyWeapon(e,u,rig);
+}
+const weaponDir=new THREE.Vector3(),gripCentre=new THREE.Vector3(),backGrip=new THREE.Vector3();
+function fitLowPolyWeapon(e,u,rig){
+  const name=rig.key,wp=u.wp;
+  weaponDir.copy(rig.directions[10]).applyQuaternion(torsoInverse).normalize();
+  wp.position.copy(handPos(u));
+  let left,right=0;
+  if(e.kind==='blade'){
+    const high=name.startsWith('High_guard');
+    const sheathed=name==='Sheathe_Idle'||name==='Sheathe_Run_Slow';
+    const drawing=name==='idle_in_Base', stowing=name==='Sheathe';
+    if(high||sheathed||drawing||stowing){
+      const progress=clamp((G.t-(rig.swordChange??G.t))/.46,0,1);
+      const drawn=high?1:sheathed?0:drawing?progress:1-progress;
+      backGrip.set(-43,192-u.W,29);
+      gripCentre.set(9,274-u.W,0);
+      wp.position.copy(backGrip).lerp(gripCentre,drawn);
+      weaponDir.set(-.62,-.78,-.12).lerp(limbAxis.set(-.88,.42,.18),drawn).normalize();
+      wp.quaternion.setFromUnitVectors(bladeAxis,weaponDir);
+      if(drawn>.30)solveWeaponHand(u.aR,wp,0,1);
+      if(drawn>.70)solveWeaponHand(u.aL,wp,-37,-1);
+      return;
+    }
+  }
+  if(e.kind==='garen'&&['Standing_Q','Run_Spell1','Spell1'].includes(name)) left=-48;
+  if(e.kind==='wm'&&!(e.ce>0)){left=0;right=64;}
+  if(['blade','iron','bleed'].includes(e.kind)&&e._motionCast&&G.t-e._motionCast.start<e._motionCast.duration)left=-36;
+  wp.quaternion.setFromUnitVectors(bladeAxis,weaponDir);
+  if(left===undefined)return;
+  // Keep both hilt sockets reachable on the shorter, wider low-poly bodies.
+  gripCentre.copy(wp.position);
+  const arm=u.aL;
+  arm.s.updateMatrix();arm.a.updateMatrix();arm.f.updateMatrix();
+  limbAxis.set(0,-arm.h-arm.handOffset,0).applyMatrix4(arm.f.matrix).applyMatrix4(arm.a.matrix).applyMatrix4(arm.s.matrix);
+  gripCentre.lerp(limbAxis,.5);
+  if(name==='Standing_Q'||name==='Run_Spell1')gripCentre.set(33,229-u.W,0);
+  wp.position.copy(gripCentre).addScaledVector(weaponDir,-(right+left)*.5*wp.scale.x);
+  solveWeaponHand(u.aR,wp,right,1);
+  solveWeaponHand(u.aL,wp,left,-1);
+}

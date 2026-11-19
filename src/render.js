@@ -440,7 +440,7 @@ function resize(){const W=window.innerWidth||1280,H=window.innerHeight||720,sc=M
  const pr=Math.min(2.5,(window.devicePixelRatio||1)*sc);V.dpr=V.q==='low'?Math.min(pr,sc):pr;
  renderer.setPixelRatio(V.dpr);renderer.setSize(1280,720,false);camera.aspect=16/9;camera.updateProjectionMatrix();
  ov.width=Math.round(1280*V.dpr);ov.height=Math.round(720*V.dpr)}
-function resetRender(){while(dyn.children.length){const child=dyn.children[0];releaseChampion(child);dyn.remove(child)}for(const f of V.fx)scene.remove(f.m);V.fx=[];for(const t of V.tele)scene.remove(t.m);V.tele=[];V.cam.x=FOUNT[0].x;V.cam.z=FOUNT[0].y;V.cam.lock=true}
+function resetRender(){while(dyn.children.length)dyn.remove(dyn.children[0]);for(const f of V.fx)scene.remove(f.m);V.fx=[];for(const t of V.tele)scene.remove(t.m);V.tele=[];V.cam.x=FOUNT[0].x;V.cam.z=FOUNT[0].y;V.cam.lock=true}
 const _v=new THREE.Vector3(),_ray=new THREE.Raycaster(),_plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_v2=new THREE.Vector2();
 function proj(x,h,y){_v.set(x,h,y).project(camera);return {x:(_v.x+1)/2*V.w,y:(1-_v.y)/2*V.h,ok:_v.z<1}}
 function updMouseWorld(){_v2.set(V.mouse.nx,V.mouse.ny);_ray.setFromCamera(_v2,camera);if(_ray.ray.intersectPlane(_plane,_v)){V.mouse.wx=_v.x;V.mouse.wy=_v.z}}
@@ -464,7 +464,7 @@ function spawnFx(o){let m,upd;const c=o.c||0xffffff;
 /* Hero motion layer: seconds use the simulation clock, never wall time.
    Visual casts observe successful gameplay actions; they do not schedule damage.
    Angles are radians. Weapon +X points from grip toward the blade. */
-// Default skin and animation sources are listed in art/SOURCES.md.
+// Reference timestamps and coverage are shipped in 动画参考与校对.html.
 // Clip-local timing is retargeted to this game's simulation hit clocks.
 const MOTION_IDLE = {
  sett:{rR:1.05,rL:1.15,sR:-.3,sL:.35,eR:1.5,eL:1.55,wy:0,wz:0,twist:-.15,lean:.08},
@@ -643,21 +643,12 @@ function heroMotion(e,c){
  }
  return {pose:p,active};
 }
-// Two-bone off-hand IK: polearms remain gripped through the swing.
-const MOTION_IK={target:new THREE.Vector3(),direction:new THREE.Vector3(),pole:new THREE.Vector3(),elbow:new THREE.Vector3(),down:new THREE.Vector3(0,-1,0),q:new THREE.Quaternion()};
-function gripOffhand(u,weight){
- if(!u.wp||weight<=0)return;
- const A=u.aL;u.up.updateWorldMatrix(true,true);
- const beforeUpper=A.a.quaternion.clone(),beforeLower=A.f.quaternion.clone();
- solveWeaponHand(A,u.wp,-36,-1);
- A.a.quaternion.slerpQuaternions(beforeUpper,A.a.quaternion.clone(),weight);
- A.f.quaternion.slerpQuaternions(beforeLower,A.f.quaternion.clone(),weight);
-}
-// Jax's staff owns two grip sockets. Both hands solve to the same rigid prop.
-// This avoids a right-hand attachment with an unreachable, floating off-hand.
-const JAX_GRIPS={left:0,right:64,mid:32};
 function solveWeaponHand(arm,weapon,socket,side){
- const target=new THREE.Vector3(socket,0,0);weapon.localToWorld(target);arm.s.worldToLocal(target);
+ // Weapon and shoulder share the torso parent. Solve in its current local
+ // frame even before the renderer updates world matrices for this tick.
+ weapon.updateMatrix();arm.s.updateMatrix();
+ const target=new THREE.Vector3(socket,0,0).applyMatrix4(weapon.matrix)
+  .applyMatrix4(new THREE.Matrix4().copy(arm.s.matrix).invert());
  const upper=arm.h,lower=arm.h+arm.handOffset;
  const distance=clamp(target.length(),Math.abs(upper-lower)+.001,upper+lower-.001);
  const direction=target.clone().normalize();
@@ -668,52 +659,6 @@ function solveWeaponHand(arm,weapon,socket,side){
  const forearm=direction.multiplyScalar(distance).sub(elbow).normalize().applyQuaternion(arm.a.quaternion.clone().invert());
  arm.f.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),forearm);
 }
-function poseJaxWeapon(e,u,p,dt){
- const staff=u.wp;if(!staff)return;
- const pose=p||MOTION_IDLE.wm;
- // Carry across the chest; raise the grip midpoint for overhead blows.
- const overhead=clamp(((pose.rR||0)-1.3)/1.3,0,1);
- const centre=new THREE.Vector3(22+clamp(pose.fwd||0,-12,16)*.3,175-u.W+70*overhead,0);
- const target=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.wx||0,pose.wy,pose.wz));
- if(!u.staffQ)u.staffQ=target.clone();
- // Counter Strike has a continuously rotating prop; don't damp away its spin.
- if(e.ce>0)u.staffQ.copy(target);else u.staffQ.slerp(target,1-Math.exp(-dt*28));
- staff.quaternion.copy(u.staffQ);
- staff.position.copy(centre).sub(new THREE.Vector3(JAX_GRIPS.mid*staff.scale.x,0,0).applyQuaternion(staff.quaternion));
- u.up.updateWorldMatrix(true,true);
- solveWeaponHand(u.aR,staff,JAX_GRIPS.right,1);
- // E is a one-handed overhead twirl in the reference; other combat/carry states use both grips.
- if(!(e.ce>0))solveWeaponHand(u.aL,staff,JAX_GRIPS.left,-1);
- u.up.updateWorldMatrix(true,true);
-}
-
-// Garen: two hilt sockets, never on the blade. The sword is 78% of body height.
-const GAREN_GRIPS={left:-48,right:0,mid:-24};
-function poseGarenWeapon(e,u,p,dt){
- if(!u.wp)return;
- const pose=p||MOTION_IDLE.garen;
- const qCarry=e.gq>0&&!e.wind&&!e.swing&&!(e.ge>0);
- const overhead=qCarry?1:clamp(((pose.rR||0)-1.3)/1.3,0,1);
- const centre=new THREE.Vector3(43,174-u.W+64*overhead,0);
- const target=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,qCarry?0:pose.wy,qCarry?1.2:pose.wz));
- if(!u.swordQ)u.swordQ=target.clone();
- u.swordQ.slerp(target,1-Math.exp(-dt*28));u.wp.quaternion.copy(u.swordQ);
- u.wp.position.copy(centre).sub(new THREE.Vector3(GAREN_GRIPS.mid*u.wp.scale.x,0,0).applyQuaternion(u.wp.quaternion));
- u.up.updateWorldMatrix(true,true);
- solveWeaponHand(u.aR,u.wp,GAREN_GRIPS.right,1);solveWeaponHand(u.aL,u.wp,GAREN_GRIPS.left,-1);
- u.up.updateWorldMatrix(true,true);
-}
-
-// Two-handed strikes share a reachable hilt midpoint; never chase an unreachable right-hand prop.
-function poseHeavyWeapon(e,u,p){
- const weight=p?.grip||0;if(!u.wp||weight<=0)return;
- const overhead=clamp(((p.rR||0)-1.3)/1.3,0,1);
- const centre=new THREE.Vector3(37,174-u.W+65*overhead,0);
- const position=centre.sub(new THREE.Vector3(-18*u.wp.scale.x,0,0).applyQuaternion(u.wp.quaternion));
- u.wp.position.lerp(position,weight);u.up.updateWorldMatrix(true,true);
- solveWeaponHand(u.aR,u.wp,0,1);gripOffhand(u,weight);u.up.updateWorldMatrix(true,true);
-}
-
 // Grounded recall props keep the real tip on the floor, then solve the hand to the hilt.
 function posePlantedRecall(e,u,m){
  if(!(e.recall>0)||!['garen','blade','iron'].includes(e.kind)||8-e.recall<1.5)return;
@@ -726,30 +671,8 @@ function posePlantedRecall(e,u,m){
 }
 
 function finishHeroMotion(e,u,m,motion,dt){
- const p=motion?.pose;
- if(u.wp&&!p)u.wp.rotation.x=0;
- if(p){
-  m.position.y+=p.lift||0;
-  if(p.turn)m.rotation.y=-e.face+p.turn;
-  if(u.wp){u.wp.rotation.x=p.wx||0;u.wp.rotation.y=p.wy;u.wp.rotation.z=p.wz;}
-  if(e.kind==='tryn'&&!motion.active&&u.wp){
-   u.wp.rotation.y=Math.PI-.12+Math.sin((u.ph||0)*.5)*.025;
-   u.wp.rotation.z=-.3;
-   m.updateWorldMatrix(true,true);
-   const tip=u.dragTip||(u.dragTip=new THREE.Vector3());tip.set(TRAIL_TIPS.tryn,0,0);
-   u.wp.localToWorld(tip);
-   // Tip height is affine in sin(pitch); two corrections handle torso lean.
-   for(let i=0;i<2;i++){
-    const length=TRAIL_TIPS.tryn*u.wp.scale.x*m.scale.y;
-    u.wp.rotation.z+=clamp((8-tip.y)/Math.max(80,length),-.3,.3);
-    u.wp.updateWorldMatrix(true,false);tip.set(TRAIL_TIPS.tryn,0,0);u.wp.localToWorld(tip);
-   }
-  }
-  const grip=(p.grip||0);if(!['wm','garen','bleed','blade','iron'].includes(e.kind))gripOffhand(u,grip);
- }
- if(e.kind==='wm')poseJaxWeapon(e,u,p,dt);
- if(e.kind==='garen'&&!(e.recall>0))poseGarenWeapon(e,u,p,dt);
- if(['bleed','blade','iron'].includes(e.kind))poseHeavyWeapon(e,u,p);
+ m.position.y+=motion?.pose?.lift||0;
+ applyLowPolyPose(e,u);
  posePlantedRecall(e,u,m);
  if(u.tail)u.tail.rotation.y=Math.sin((u.ph||0)*.5)*.12+Math.sin(G.t*1.7)*.07;
  if(u.wings){const target=e.we>0||e.recall>0?1:0;u.wingOpen=(u.wingOpen||0)+(target-(u.wingOpen||0))*(1-Math.exp(-dt*7));u.wings.forEach((wing,i)=>{wing.scale.setScalar(.36+.64*u.wingOpen);wing.rotation.y=(i?1:-1)*(.1+u.wingOpen*1.05);wing.rotation.x=(i?1:-1)*(.1+Math.sin(G.t*3)*.05*u.wingOpen);});}
@@ -785,7 +708,7 @@ function updateWeaponTrail(e,u,m,active,dt){
 
 function syncEnt(e,dt){
  if(!e._m){e._m=makeModel(e);const u0=e._m.userData;u0.ent=e;
-  if(e.type==='hero'){attachChampion(e,e._m);u0.flash=[];e._m.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material=o.material.clone();u0.flash.push({m:o.material,c:o.material.emissive.clone()})}})}}
+  if(e.type==='hero'){u0.flash=[];e._m.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material=o.material.clone();u0.flash.push({m:o.material,c:o.material.emissive.clone()})}})}}
  const m=e._m,u=m.userData;
  if(u.flash){const op=e.alive&&e.bush>=0?.45:1;if(op!==u.op){u.op=op;for(const q of u.flash){q.m.transparent=op<1;q.m.opacity=op;q.m.depthWrite=op>=1;q.m.needsUpdate=true}}}
  if(u.flash){const f=e.alive&&e.hitT>0?Math.min(1,e.hitT/.14)*.6:0;if(f!==u.lastF){u.lastF=f;for(const q of u.flash)q.m.emissive.setRGB(q.c.r+f,q.c.g+f,q.c.b+f*.85)}}
@@ -793,7 +716,7 @@ function syncEnt(e,dt){
   const p=G.player;u.range.visible=e.alive&&e.team!==p.team&&p.alive&&dist(p,e)<e.range+450;if(u.range.visible)u.range.material.color.setHex(e.target===p?0xff2222:0xffb0b0);return}
  if(e.type==='hero'&&!e.alive){if(u.trail){u.trail.mesh.visible=false;u.trail.samples.length=0}if(u.dieT===undefined){u.dieT=0;u.dieVis=m.visible;if(u.ceG)u.ceG.visible=false;if(u.rc)u.rc.visible=false}
   u.dieT+=dt;const k=clamp(u.dieT/.6,0,1),E=1-Math.pow(1-k,3);m.visible=u.dieVis&&u.dieT<2.6;if(!m.visible)return;
-  m.position.set(e.x,u.dieT>1.7?-(u.dieT-1.7)*140:0,e.y);if(u.champion){animateChampion(e,m);return}u.body.rotation.set(0,0,1.4*E);u.body.position.set(-20*E,-12*E,0);
+  m.position.set(e.x,u.dieT>1.7?-(u.dieT-1.7)*140:0,e.y);u.body.rotation.set(0,0,1.4*E);u.body.position.set(-20*E,-12*E,0);
   if(u.up)u.up.rotation.set(0,0,.25*E);if(u.head)u.head.rotation.set(0,.3*E,.45*E);
   u.legL.rotation.z=.25*E;u.legR.rotation.z=.6*E;u.legL.userData.k.rotation.z=-.5*E;u.legR.userData.k.rotation.z=-.2*E;
   u.aL.a.rotation.z=2.2*E;u.aR.a.rotation.z=1.7*E;u.aL.f.rotation.z=.2;u.aR.f.rotation.z=.2;
@@ -830,16 +753,6 @@ function syncEnt(e,dt){
  let yaw=-e.face;const an=e.anim,ap=an?an.t/an.d:0;
  const w=e.moving?Math.sin(G.t*15+e.x*.01)*.75:0;
  const hb=e.hitT>0?1+e.hitT*.9:1;
- if(u.champion){
-  const scale=e.ult>0?1.22:e.we>0?1.14:1;
-  m.scale.setScalar(scale);
-  const delta=yaw-(u.yaw??yaw);
-  u.yaw=(u.yaw??yaw)+Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*18);
-  m.rotation.y=u.yaw;
-  animateChampion(e,m);
-  heroInd(e,m,u);
-  return;
- }
  if(e.type==='hero'){
   const sc=(e.ult>0?1.22:e.we>0?1.14:1)*hb*(u.sc||1);m.scale.set(sc,sc,sc);
   const mix=(c,i,k,f)=>c<0?i+(k-i)*-c:i+(f-i)*c;
