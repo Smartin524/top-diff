@@ -661,9 +661,9 @@ function solveWeaponHand(arm, weapon, socket, side) {
 // Grounded recall props: during recall the weapon rests on the floor and the hand holds it, so
 // sampled recall clips never swing it through the body or into the ground.
 //   start  seconds into recall when it starts sliding into place (0.4 s ease)
-//   dir    weapon direction in torso space (default: keep the clip's direction)
+//   dir    weapon direction in the hero's root space (+X forward, +Y up, +Z right)
 //   ground point along the weapon (+X from the grip) that touches the floor (default: the tip)
-//   at     torso-space [x, z] of that floor point before adjustment (default [38, 0], in front)
+//   at     root-space [x, z] of that floor point (default [38, 0], in front)
 //   grip   point along the weapon the right hand holds (default 0, the hilt)
 //   end    seconds into recall when it lifts back out (eases out over 0.4 s; default: never)
 const PLANT_RECALL = {
@@ -682,7 +682,12 @@ const PLANT_RECALL = {
 };
 const plantQuat = new THREE.Quaternion(),
   plantAxis = new THREE.Vector3(1, 0, 0),
-  plantDir = new THREE.Vector3();
+  plantDir = new THREE.Vector3(),
+  plantPoint = new THREE.Vector3(),
+  plantQm = new THREE.Quaternion(),
+  plantQup = new THREE.Quaternion();
+// dir and the floor point are in the hero's own (root) space, so a twisting torso in the
+// recall clip does not swing the planted weapon around with it.
 function posePlantedRecall(e, u, m) {
   const cfg = PLANT_RECALL[e.kind];
   const start = cfg?.start ?? 1.5,
@@ -694,19 +699,21 @@ function posePlantedRecall(e, u, m) {
   // Slide from the hand-held position to the planted one instead of snapping (0.4 s).
   const held = u.wp.position.clone(),
     k = Math.min(motionEase((elapsed - start) / 0.4), motionEase(((cfg.end ?? 99) - elapsed) / 0.4));
-  if (cfg.dir) {
-    plantQuat.setFromUnitVectors(plantAxis, plantDir.set(...cfg.dir).normalize());
-    u.wp.quaternion.slerp(plantQuat, k);
-  }
-  const [ax, az] = cfg.at || [38, 0];
-  u.wp.position.x = ax;
-  u.wp.position.z = az;
   m.updateWorldMatrix(true, true);
-  const tip = u.wp.localToWorld(new THREE.Vector3(ground, 0, 0));
-  const target = u.up.worldToLocal(new THREE.Vector3(tip.x, 8, tip.z));
-  const current = u.up.worldToLocal(tip.clone());
-  u.wp.position.add(target.sub(current));
-  u.wp.position.lerpVectors(held, u.wp.position, k);
+  m.getWorldQuaternion(plantQm);
+  u.up.getWorldQuaternion(plantQup);
+  plantQup.invert();
+  // Direction: root space -> torso space.
+  plantDir.set(...cfg.dir).normalize();
+  const rootDir = plantDir.clone();
+  plantDir.applyQuaternion(plantQm).applyQuaternion(plantQup);
+  plantQuat.setFromUnitVectors(plantAxis, plantDir);
+  u.wp.quaternion.slerp(plantQuat, k);
+  // Origin = floor point minus `ground` units along the weapon (weapon scale included).
+  const [ax, az] = cfg.at || [38, 0];
+  plantPoint.set(ax, 8, az).addScaledVector(rootDir, -ground * u.wp.scale.x);
+  u.up.worldToLocal(m.localToWorld(plantPoint));
+  u.wp.position.lerpVectors(held, plantPoint, k);
   keepWeaponAboveFloor(e, u); // the slide-in can dip the head below the floor for a few frames
   u.up.updateWorldMatrix(true, true);
   solveWeaponHand(u.aR, u.wp, (cfg.grip || 0) * k, 1);
