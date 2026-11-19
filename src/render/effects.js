@@ -1,6 +1,46 @@
 'use strict';
 // Short-lived visual effects spawned through fx().
 
+// Aim a basic-attack slash along the attacker's real weapon swing. The weapon trail records the
+// tip's path (hero-local) over the last ~0.45 s; from the last 0.3 s we tell a horizontal sweep
+// (and which way it turns) or a vertical chop. Sets o.ang / o.dir.
+function swingOf(o) {
+  if (o._swing !== undefined) {
+    return o._swing;
+  }
+  o._swing = 'sweep';
+  const H = (o.src?._m?.userData?.trail?.hist || []).filter(q => q.t >= G.t - 0.3);
+  if (H.length < 3) {
+    return o._swing;
+  }
+  const face = o.src.face; // hero-local angle + face = game angle (the model is yawed by -face)
+  let prev = null,
+    travel = 0,
+    yMin = Infinity,
+    yMax = -Infinity;
+  for (const q of H) {
+    yMin = Math.min(yMin, q.y);
+    yMax = Math.max(yMax, q.y);
+    if (Math.hypot(q.x, q.z) < 40) {
+      continue; // tip nearly overhead: its heading is meaningless
+    }
+    const a = Math.atan2(q.z, q.x);
+    if (prev !== null) {
+      travel += Math.atan2(Math.sin(a - prev), Math.cos(a - prev));
+    }
+    prev = a;
+  }
+  // The slash always passes through the target (the effect spawns a frame after the hit, when
+  // the tip has already followed through); the weapon decides which way it sweeps.
+  o.ang = face;
+  if (Math.abs(travel) >= 0.5) {
+    o.dir = Math.sign(travel);
+  } else if (yMax - yMin > 110) {
+    o._swing = 'chop';
+  } // otherwise keep the sweep direction the simulation suggested (e.g. Renekton alternating)
+  return o._swing;
+}
+
 function spawnFx(o) {
   let m, upd;
   const c = o.c || 0xffffff;
@@ -95,6 +135,15 @@ function spawnFx(o) {
         m.traverse(q => q.geometry && q.geometry.dispose());
       }
     };
+  } else if (o.k === 'arc' && swingOf(o) === 'chop') {
+    // An overhead chop: a vertical crescent in front of the attacker.
+    spawnFx({
+      ...o,
+      k: 'vslash',
+      x: o.x + Math.cos(o.ang) * o.r * 0.55,
+      y: o.y + Math.sin(o.ang) * o.r * 0.55
+    });
+    return;
   } else if (o.k === 'arc') {
     m = new THREE.Mesh(
       geo('arc2', () => flat(new THREE.RingGeometry(0.42, 1, 28, 1, -1.05, 2.1))),

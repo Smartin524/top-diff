@@ -792,6 +792,12 @@ function updateWeaponTrail(e, u, m, active, dt) {
   T.tip.set(TRAIL_TIPS[e.kind], 0, 0);
   u.wp.localToWorld(T.tip);
   m.worldToLocal(T.tip);
+  // Tip path over the last ~0.45 s (hero-local), used to aim basic-attack slashes (effects.js).
+  const H = (T.hist ||= []);
+  H.push({ t: G.t, x: T.tip.x, y: T.tip.y, z: T.tip.z });
+  while (H.length && H[0].t < G.t - 0.45) {
+    H.shift();
+  }
   T.root.set(TRAIL_TIPS[e.kind] * 0.62, 0, 0);
   u.wp.localToWorld(T.root);
   m.worldToLocal(T.root);

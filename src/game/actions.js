@@ -161,6 +161,7 @@ function doAttack0(h, t) {
   } // 腕豪是拳头：落点冲击圈，不画刀光
   else {
     fx('arc', {
+      src: h, // the renderer aims the slash along this hero's actual weapon swing
       x: h.x,
       y: h.y,
       ang: h.face,
@@ -198,6 +199,7 @@ function doAttack0(h, t) {
           fn() {
             if (h.alive && t.alive) {
               fx('arc', {
+                src: h,
                 x: h.x,
                 y: h.y,
                 ang: h.face,
