@@ -195,11 +195,10 @@ function partialBuyPlan(me, items, gold, target) {
   return best(items.slice(), gold, base).buys;
 }
 
-// Hard mode: the AI's first legendary is free. Granted on its first trip back to the fountain
-// (recall or respawn), not in the opening shop, so it does not leave base at level 1 with one.
-// Components it already owns are folded in as usual; its gold is left untouched.
+// Hard mode: the AI's first legendary is free and it leaves base with it (granted in the opening
+// shop, on top of its normal starting purchases; its gold is left untouched).
 function hardModeGift(me, list) {
-  if (!G.hard || me !== G.ai || me.hardGift || G.t < 20 || SIM) {
+  if (!G.hard || me !== G.ai || me.hardGift || SIM) {
     return;
   }
   const id = list.find(i => ITEMS[i]?.tier === 'legendary' && !me.items.includes(i));
