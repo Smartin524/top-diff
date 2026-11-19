@@ -61,6 +61,7 @@ function aiThinkPerceiving(me) {
 }
 
 function aiThink(me) {
+  hardModeGift(me, heroShoppingList(me)); // 困难模式：开局免费中间件、6 级免费大装备
   const NEW = !me.legacy;
   const foe = enemyHero(me),
     myT = G.towers[me.team],

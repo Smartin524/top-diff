@@ -195,22 +195,39 @@ function partialBuyPlan(me, items, gold, target) {
   return best(items.slice(), gold, base).buys;
 }
 
-// Hard mode: the AI's first legendary is free and it leaves base with it (granted in the opening
-// shop, on top of its normal starting purchases; its gold is left untouched).
+// Hard mode (困难): the AI leaves base with one free mid-tier part of its first legendary (the
+// priciest part that is itself built from components), and gets that legendary free on reaching
+// level 6, wherever it is. Owned parts are folded in as usual; its gold is never touched.
 function hardModeGift(me, list) {
-  if (!G.hard || me !== G.ai || me.hardGift || SIM) {
+  if (!G.hard || me !== G.ai || SIM || me.hardGift) {
     return;
   }
-  const id = list.find(i => ITEMS[i]?.tier === 'legendary' && !me.items.includes(i));
-  if (!id) {
+  me.hardItem ||= list.find(i => ITEMS[i]?.tier === 'legendary' && !me.items.includes(i));
+  const L = me.hardItem;
+  if (!L) {
     return;
   }
-  const gold = me.gold;
-  me.gold = itemCost(me, id);
-  if (!canBuy(me, id)) {
-    buyItem(me, id);
-    me.hardGift = id;
-    say('困难模式：电脑免费获得 ' + ITEMS[id].name);
+  if (!me.hardMid) {
+    const parts = (ITEMS[L].from || []).slice().sort((a, b) => ITEMS[b].cost - ITEMS[a].cost);
+    const mid = parts.find(c => ITEMS[c].from?.length) || parts[0];
+    me.hardMid = mid && hardGrant(me, mid) ? mid : 'none';
+    if (me.hardMid !== 'none') {
+      say('困难模式：电脑免费获得 ' + ITEMS[mid].name);
+    }
   }
-  me.gold = gold;
+  if (me.lvl >= 6 && hardGrant(me, L)) {
+    me.hardGift = L;
+    say('困难模式：电脑 6 级，免费获得 ' + ITEMS[L].name);
+  }
+}
+// Give an item for free, anywhere (no fountain needed); parts it is built from are used up.
+function hardGrant(me, id) {
+  const plan = itemPlan(me, id);
+  if (me.items.length - plan.used.size + 1 + (me.potions > 0 ? 1 : 0) > 6) {
+    return false;
+  }
+  me.items = me.items.filter((_, i) => !plan.used.has(i));
+  me.items.push(id);
+  recalc(me);
+  return true;
 }
