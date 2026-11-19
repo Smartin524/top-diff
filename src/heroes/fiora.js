@@ -306,7 +306,9 @@ function aiComboFiora(me, foe, ctx) {
   // never into a Tryndamere whose Undying Rage is still up unless she needs the heal.
   const fP = foe.hp / foe.maxHp;
   const ultWorth = killable || hpP < 0.35 || (fP < 0.5 && sc > 0.4 && (ultOK ?? true));
-  if (d < 520 && ultWorth && (!cheatsDeath(foe) || hpP < 0.35)) {
+  // Next to the opponent's tower only a kill she can survive the tower for is worth it.
+  const towerOK = !nearOwnTower(foe) || (killable && hpP > 0.5);
+  if (d < 520 && ultWorth && towerOK && (!cheatsDeath(foe) || hpP < 0.35)) {
     cast(3);
   }
   const v = me.vit;

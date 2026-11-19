@@ -988,9 +988,10 @@ function aiThink(me) {
         ultOK =
           NEW && !AIOFF.ultWait
             ? killable ||
-              hpP < 0.5 ||
-              (sc > 0.4 && (fP < 0.75 || fKeyDown || foe.stun > 0) && G.t - foe.lastHeroDmg < 5)
-            : null; // 大招：能秒、自己危险、或已经换上血/对面技能交完才开，见面不直接交
+              (!nearOwnTower(foe) &&
+                (hpP < 0.5 ||
+                  (sc > 0.4 && (fP < 0.75 || fKeyDown || foe.stun > 0) && G.t - foe.lastHeroDmg < 5)))
+            : null; // 大招：能秒、自己危险、或已经换上血/对面技能交完才开，见面不直接交；对面在自家塔边只为击杀开
       if ((killable || fP < 0.35 || allIn) && d < 600 + foe.r) {
         castSum(me, 1);
       }

@@ -235,3 +235,9 @@ function levelEdge(me, foe) {
 function cheatsDeath(h) {
   return h.kind === 'tryndamere' && h.ranks[3] > 0 && h.cds[3] <= 0 && !(h.ud > 0);
 }
+
+// Is the opponent standing near their own (living) tower? Ulting there means fighting under it.
+function nearOwnTower(h) {
+  const t = G.towers[h.team];
+  return !!t && t.alive && dist(h, t) < t.range + 200;
+}
