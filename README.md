@@ -41,6 +41,8 @@
 - `node tools/ai-lab/versus.cjs '{"lvlW":0.3}' '{}' 324`：两套参数对打，两边各执一次。
 - `node tools/ai-lab/tuner.cjs --hours=8 --work=<目录> --push`：每轮随机改 1~2 个参数和现役参数对打，候选胜率 ≥55% 再复核一轮，合计 ≥53.5% 就写回 `AITUNE`、打包、跑测试、提交（加 `--push` 会推送）。采用记录写在 `tools/ai-lab/REPORT.md`，逐局结果和日志留在工作目录。
 
-- `node tools/ai-lab/duel.cjs mordekaiser i6653,dshield,boots mordekaiser i4633,dshield,boots 9 200`：单挑实验。没有小兵、双方指定等级和装备、强制打到一方死，左右各打一半，输出胜率、交战时长和剩血。
+- `node tools/ai-lab/duel.cjs mordekaiser i6653,dshield,boots mordekaiser i4633,dshield,boots 9 200`：单挑实验。缩圈模式、没有小兵、双方指定等级和装备、强制打到一方死，左右各打一半，输出胜率、交战时长和剩血。
+
+AI 测试默认用缩圈（吃鸡）模式：毒圈逼两边交手，结果更有参考价值。`AI_LAB_MODES=std,lv6,zone` 可以混入其他模式；`DUEL_HTML` 指定另一个打包文件做新旧对比，`DUEL_PATCH` 可以在单挑前临时改一段规则。
 
 需要先 `npm install`（用到 `linkedom`）。

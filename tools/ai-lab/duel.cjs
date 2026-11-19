@@ -1,4 +1,4 @@
-// 1v1 duel lab: no minions, no towers in reach, both AIs forced to fight to the death.
+// 1v1 duel lab: zone (shrinking circle) mode, no minions, both AIs forced to fight to the death.
 //
 //   node tools/ai-lab/duel.cjs <heroA> <itemsA> <heroB> <itemsB> [level=9] [games=200]
 //   node tools/ai-lab/duel.cjs mordekaiser i4633,dshield,boots mordekaiser i6653,dshield,boots 9 200
@@ -17,17 +17,22 @@ function duel(engine, job) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  engine.start(job.blue.kind, job.red.kind, 'std');
+  engine.start(job.blue.kind, job.red.kind, 'zone');
   return engine.run(`(() => {
     const job = ${JSON.stringify(job)};
+    ${job.patch || ''}
     G.nextWave = 1e9;                       // no minion waves
     G.ents = G.ents.filter(e => e.type !== 'minion');
     AITEST.noRecall = true;
     AITEST.aggro = 1.5;                     // both sides want to fight
     // All-in: every rollout plan says fight, so nobody chooses to back off (combos stay the AI's own).
     evaluatePlan = (me, mode) => ({ fd: false, md: false, score: mode === 'fight' || mode === 'allin' ? 1 : 0 });
+    // Zone mode at 15:00: the circle (radius 1250 around the lane middle) shrinks to 700, then
+    // 320, so nobody can kite forever. Duelists start at its centre.
+    G.t = STORM.start + 4 * (STORM.hold + STORM.shrink);
+    G.stormWarned = true;
     // Vary the opening (distance 250-450, lateral offset, a short reaction delay) so games differ.
-    const mid = TOTAL / 2, gap = 250 + Math.random() * 200;
+    const mid = MIDS, gap = 250 + Math.random() * 200;
     [[G.player, job.blue, -gap / 2], [G.ai, job.red, gap / 2]].forEach(([h, cfg, ds]) => {
       const p = ptAt(mid + ds, (Math.random() - 0.5) * 160);
       h.x = p.x; h.y = p.y;
@@ -81,7 +86,15 @@ if (!isMainThread) {
   const jobs = [];
   for (let i = 0; i < +n; i++) {
     const aIsBlue = i % 2 === 0;
-    jobs.push({ seed: 7000 + i * 7919, level: +lv, aIsBlue, blue: aIsBlue ? A : B, red: aIsBlue ? B : A });
+    // DUEL_PATCH: code run in the game scope before each duel, to A/B a rule without editing src.
+    jobs.push({
+      seed: 7000 + i * 7919,
+      level: +lv,
+      aIsBlue,
+      blue: aIsBlue ? A : B,
+      red: aIsBlue ? B : A,
+      patch: process.env.DUEL_PATCH || ''
+    });
   }
   const res = [];
   let next = 0,

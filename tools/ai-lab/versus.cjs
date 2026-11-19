@@ -2,6 +2,9 @@
 // 第一个参数是挑战者，第二个是对照（空对象 = 现役 AITUNE）。两边各执一次，同种子。
 const path = require('path'),
   runJobs = require('./pool.cjs');
+// Shrinking-circle (zone) games force fights, so they are the reference mode for AI tests.
+// AI_LAB_MODES=std,lv6,zone mixes others in.
+const LAB_MODES = (process.env.AI_LAB_MODES || 'zone').split(',');
 const HEROES = ['renekton', 'darius', 'aatrox', 'mordekaiser', 'jax', 'fiora', 'tryndamere', 'garen', 'sett'];
 const A = JSON.parse(process.argv[2] || '{}'),
   B = JSON.parse(process.argv[3] || '{}'),
@@ -14,7 +17,7 @@ while (jobs.length < N)
   for (let i = 0; i < 81 && jobs.length < N; i++) {
     const a = HEROES[i % 9],
       b = HEROES[Math.floor(i / 9)],
-      mode = ['std', 'std', 'lv6', 'std', 'zone', 'std'][(i + Math.floor(jobs.length / 162)) % 6];
+      mode = LAB_MODES[(i + Math.floor(jobs.length / 162)) % LAB_MODES.length];
     if (ONLY && !ONLY.includes(a) && !ONLY.includes(b)) continue;
     const seed = (424242 + id * 7919) >>> 0,
       cap = mode === 'zone' ? 1300 : 900;

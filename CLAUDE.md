@@ -19,7 +19,9 @@
 **改动后的要求**
 
 - 纯重构、改名、整理（不该改变玩法）：必须 `npm run check` 通过；动了 `src/render/`、`src/ui/` 再加 `--visual`。
-- 有意改玩法或 AI：`check` 会失败，这是正常的。改 AI 时用 `tools/ai-lab/versus.cjs` 做自对弈对比（见 README）。
+- 有意改玩法或 AI：`check` 会失败，这是正常的。改 AI 时用 `tools/ai-lab/versus.cjs` 做自对弈对比、`tools/ai-lab/duel.cjs` 做单挑对比（见 README）。
+- **AI 测试一律用缩圈（吃鸡，`zone`）模式**：毒圈逼两边交手，结果才有参考价值。versus/tuner 默认就是 zone（`AI_LAB_MODES` 可改），duel 直接在 15:00 的缩圈里开打。
+- AI 互打只能当参考：两边都是同一套 AI，"更敢打"往往占便宜，真人会惩罚的毛病测不出来。用户贴的战斗日志更能说明问题。
 - 改了画面：用 Playwright 截图自己看一遍，再说"改好了"。
 - 提交前：`npm run format`、`npm run lint`、`npm test`、`npm run build`。
 

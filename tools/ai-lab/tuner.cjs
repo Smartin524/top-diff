@@ -4,6 +4,9 @@
 const fs = require('fs'),
   path = require('path'),
   { execSync } = require('child_process');
+// Shrinking-circle (zone) games force fights, so they are the reference mode for AI tests.
+// AI_LAB_MODES=std,lv6,zone mixes others in.
+const LAB_MODES = (process.env.AI_LAB_MODES || 'zone').split(',');
 const runJobs = require('./pool.cjs');
 
 const ROOT = path.join(__dirname, '../..');
@@ -97,7 +100,7 @@ function makeJobs(base, cand, total, seed0) {
       const a = HEROES[i % 9],
         b = HEROES[Math.floor(i / 9)],
         k = Math.floor(jobs.length / 162),
-        mode = ['std', 'std', 'lv6', 'std', 'zone', 'std'][(i + k) % 6];
+        mode = LAB_MODES[(i + k) % LAB_MODES.length];
       const seed = (seed0 + id * 7919) >>> 0,
         cap = mode === 'zone' ? 1300 : 900;
       jobs.push({ id: id++, a, b, mode, seed, cap, tune0: cand, tune1: base, cand: 0 });
