@@ -5,7 +5,7 @@
 // AD growth cross-checked against the game-resource CharacterRecord snapshot.
 // Skill formulas and level-growth curve remain partially simplified; not a full LoL simulation.
 const HEROES = {
-  rage: {
+  renekton: {
     name: '雷克顿',
     mrL: 2.05,
     regenL: 0.15,
@@ -55,7 +55,7 @@ const HEROES = {
     ],
     passive: '被动：普攻和技能攒怒气，满 50 时下个技能强化。脱战 12 秒后流失。'
   },
-  bleed: {
+  darius: {
     name: '德莱厄斯',
     mrL: 2.05,
     regenL: 0.19,
@@ -112,7 +112,7 @@ const HEROES = {
 };
 
 Object.assign(HEROES, {
-  blade: {
+  aatrox: {
     name: '亚托克斯',
     mrL: 2.05,
     regenL: 0.1,
@@ -163,7 +163,7 @@ Object.assign(HEROES, {
     passive:
       '被动：每隔 22~10 秒强化下一次普攻：射程 +50，附带目标 4%~10% 最大生命伤害并回血。命中英雄缩短冷却。'
   },
-  iron: {
+  mordekaiser: {
     name: '莫德凯撒',
     mrL: 2.05,
     regenL: 0.15,
@@ -216,7 +216,7 @@ Object.assign(HEROES, {
 });
 
 Object.assign(HEROES, {
-  wm: {
+  jax: {
     name: '贾克斯',
     mrL: 2.05,
     regenL: 0.11,
@@ -270,7 +270,7 @@ Object.assign(HEROES, {
     ],
     passive: '被动：每次普攻叠一层攻速，最多 8 层，2.5 秒不攻击清空。'
   },
-  duel: {
+  fiora: {
     name: '菲奥娜',
     mrL: 2.05,
     regenL: 0.11,
@@ -327,7 +327,7 @@ Object.assign(HEROES, {
 });
 
 Object.assign(HEROES, {
-  tryn: {
+  tryndamere: {
     name: '泰达米尔',
     mrL: 2.05,
     regenL: 0.18,
@@ -486,13 +486,13 @@ Object.assign(HEROES, {
 });
 
 const HERO_META = {
-  rage: { title: '荒漠屠夫' },
-  bleed: { title: '诺克萨斯之手' },
-  blade: { title: '暗裔剑魔' },
-  iron: { title: '铁铠冥魂' },
-  wm: { title: '武器大师' },
-  duel: { title: '无双剑姬' },
-  tryn: { title: '蛮族之王' },
+  renekton: { title: '荒漠屠夫' },
+  darius: { title: '诺克萨斯之手' },
+  aatrox: { title: '暗裔剑魔' },
+  mordekaiser: { title: '铁铠冥魂' },
+  jax: { title: '武器大师' },
+  fiora: { title: '无双剑姬' },
+  tryndamere: { title: '蛮族之王' },
   garen: { title: '德玛西亚之力' },
   sett: { title: '腕豪' }
 };
@@ -500,20 +500,20 @@ const HERO_META = {
 const PV = {
   sett: ['#a4657a', '#321e32', '#efd7ae'],
   garen: ['#4776ab', '#152c48', '#e5d2a4'],
-  tryn: ['#d08a5a', '#3a1c12', '#fff3e6'],
-  wm: ['#c08a3e', '#2b1d0e', '#fff0d0'],
-  duel: ['#7fb4d8', '#16263a', '#f2f8ff'],
-  rage: ['#e0a257', '#4a3113', '#efe8d6'],
-  bleed: ['#5d7aa3', '#1c2534', '#ffd76a'],
-  blade: ['#c0392b', '#2a0d10', '#f6dada'],
-  iron: ['#4f8f78', '#10201b', '#b8ffd9']
+  tryndamere: ['#d08a5a', '#3a1c12', '#fff3e6'],
+  jax: ['#c08a3e', '#2b1d0e', '#fff0d0'],
+  fiora: ['#7fb4d8', '#16263a', '#f2f8ff'],
+  renekton: ['#e0a257', '#4a3113', '#efe8d6'],
+  darius: ['#5d7aa3', '#1c2534', '#ffd76a'],
+  aatrox: ['#c0392b', '#2a0d10', '#f6dada'],
+  mordekaiser: ['#4f8f78', '#10201b', '#b8ffd9']
 };
 
 // Numeric source: Riot Data Dragon 16.22.1 + game-resource snapshot retrieved 2026-11-17.
 // Resource mirror: https://raw.communitydragon.org/latest/game/data/characters/{id}/{id}.bin.json
 // Preserve the snapshot in work/official-data; this table contains raw rank-indexed values (index 0 is unlearned).
 const CHAMPION_DATA = {
-  rage: {
+  renekton: {
     spells: {
       RenektonPreExecute: {
         BaseDamagePerHit: [-10.0, 5.0, 20.0, 35.0, 50.0, 65.0, 80.0],
@@ -575,7 +575,7 @@ const CHAMPION_DATA = {
     attackSpeedRatio: 0.665,
     windup: 0.177305
   },
-  bleed: {
+  darius: {
     spells: {
       DariusNoxianTacticsONH: {
         SlowPercent: [90.0, 90.0, 90.0, 90.0, 90.0, 90.0, 90.0],
@@ -611,7 +611,7 @@ const CHAMPION_DATA = {
     attackSpeedRatio: 0.625,
     windup: 0.2
   },
-  blade: {
+  aatrox: {
     spells: {
       AatroxR: {
         RDuration: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0],
@@ -673,7 +673,7 @@ const CHAMPION_DATA = {
     attackSpeedRatio: 0.651,
     windup: 0.3
   },
-  iron: {
+  mordekaiser: {
     spells: {
       MordekaiserQ: {
         QBaseDamage: [45.0, 80.0, 115.0, 150.0, 185.0, 220.0, 255.0],
@@ -729,7 +729,7 @@ const CHAMPION_DATA = {
     attackSpeedRatio: 0.625,
     windup: 0.3
   },
-  wm: {
+  jax: {
     spells: {
       JaxPassive: {
         BuffDuration: [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5],
@@ -768,7 +768,7 @@ const CHAMPION_DATA = {
     attackSpeedRatio: 0.638,
     windup: 0.20811
   },
-  duel: {
+  fiora: {
     spells: {
       FioraPassive: {
         PassiveDamageADRatio: [0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.0004],
@@ -813,7 +813,7 @@ const CHAMPION_DATA = {
     attackSpeedRatio: 0.69,
     windup: 0.3
   },
-  tryn: {
+  tryndamere: {
     spells: {
       TryndamereE: {
         Damage: [40.0, 80.0, 120.0, 160.0, 200.0, 240.0, 280.0],
@@ -991,13 +991,13 @@ const CHAMPION_DATA = {
 };
 
 const HERO_BUILD = {
-  rage: ['i6631', 'i3153', 'i3071'],
-  bleed: ['i3078', 'i3153', 'i3742'],
-  blade: ['i6610', 'i3153', 'i3071'],
-  iron: ['i3116', 'i4633', 'i6653'],
-  wm: ['i3078', 'i3153', 'i3053'],
-  duel: ['i3074', 'i3153', 'i6333'],
-  tryn: ['i3074', 'i3153', 'i3031'],
+  renekton: ['i6631', 'i3153', 'i3071'],
+  darius: ['i3078', 'i3153', 'i3742'],
+  aatrox: ['i6610', 'i3153', 'i3071'],
+  mordekaiser: ['i3116', 'i4633', 'i6653'],
+  jax: ['i3078', 'i3153', 'i3053'],
+  fiora: ['i3074', 'i3153', 'i6333'],
+  tryndamere: ['i3074', 'i3153', 'i3031'],
   garen: ['i6631', 'i3153', 'i3742'],
   sett: ['i6631', 'i3153', 'i3748']
 }; // 破败王者之刃作第二件（除铁男外）

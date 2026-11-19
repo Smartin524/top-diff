@@ -110,7 +110,7 @@ function doAttack(h, t) {
   h._motionAttack = {
     right: !!h.settRight,
     emp: h.gq > 0 || h.wBuff > 0 || h.jw > 0 || h.fe > 0,
-    passive: h.kind === 'blade' && h.pasT <= 0 && t.type !== 'tower'
+    passive: h.kind === 'aatrox' && h.pasT <= 0 && t.type !== 'tower'
   };
   const clip = h._motionCast;
   if (clip && G.t - clip.start > Math.max(0.08, clip.hit)) {
@@ -149,7 +149,7 @@ function doAttack0(h, t) {
         (h.kind === 'sett' && h.settRight ? 1.25 : 1)
     );
   }
-  if (h.kind === 'tryn' && h.critA) {
+  if (h.kind === 'tryndamere' && h.critA) {
     h.swing = h.swingD = 0.3;
     fx('vslash', { x: t.x, y: t.y, ang: h.face, c: 0xffc46b, life: 0.32 });
     fx('burst', { x: t.x, y: t.y, c: 0xffc46b, life: 0.28, sz: 1.4 });
@@ -165,13 +165,13 @@ function doAttack0(h, t) {
       y: h.y,
       ang: h.face,
       r: atkRange(h) + h.r + 55,
-      dir: h.kind === 'rage' && h.alt ? -1 : 1,
+      dir: h.kind === 'renekton' && h.alt ? -1 : 1,
       c: h.wBuff > 0 ? 0xffc46b : 0xffffff,
       life: 0.22
     });
   }
   fx('burst', { x: t.x, y: t.y, c: 0xfff6d8, life: 0.18, sz: 0.4 });
-  if (h.kind === 'rage') {
+  if (h.kind === 'renekton') {
     if (h.wBuff > 0) {
       h.wBuff = 0;
       const emp = h.wEmp,
@@ -216,7 +216,7 @@ function doAttack0(h, t) {
       damage(h, t, ad, 'phys');
       gainRage(h, h.hp < h.maxHp / 2 ? 7.5 : 5);
     }
-  } else if (h.kind === 'bleed') {
+  } else if (h.kind === 'darius') {
     if (h.wBuff > 0) {
       h.wBuff = 0;
       damage(h, t, ad * (1 + R5([0.4, 0.45, 0.5, 0.55, 0.6], h.ranks[1])), 'phys');
@@ -247,7 +247,7 @@ function doAttack0(h, t) {
       t.wind = 0;
       text(t, '沉默', '#ffe9a1', 60);
     }
-  } else if (h.kind === 'tryn') {
+  } else if (h.kind === 'tryndamere') {
     const cr = !!h.critA;
     damage(h, t, ad * (cr ? (hasItem(h, 'i3031') ? 2.3 : 2) : 1), 'phys');
     if (t.type !== 'tower') {
@@ -259,7 +259,7 @@ function doAttack0(h, t) {
         fx('ring', { x: t.x, y: t.y, r: 140, c: 0xffb04a, life: 0.25 });
       }
     }
-  } else if (h.kind === 'wm') {
+  } else if (h.kind === 'jax') {
     damage(h, t, ad, 'phys');
     if (t.type !== 'tower') {
       if (h.jw > 0 && t.alive) {
@@ -280,7 +280,7 @@ function doAttack0(h, t) {
         }
       }
     }
-  } else if (h.kind === 'duel') {
+  } else if (h.kind === 'fiora') {
     let m = 1;
     if (h.fe > 0 && t.type !== 'tower') {
       h.fe--;
@@ -298,10 +298,10 @@ function doAttack0(h, t) {
     }
   } else {
     damage(h, t, ad, 'phys');
-    if (h.kind === 'iron' && h.ap > 0 && t.alive) {
+    if (h.kind === 'mordekaiser' && h.ap > 0 && t.alive) {
       damage(h, t, 0.4 * h.ap, 'magic');
     }
-    if (h.kind === 'blade' && h.pasT <= 0 && t.type !== 'tower') {
+    if (h.kind === 'aatrox' && h.pasT <= 0 && t.type !== 'tower') {
       const d = t.alive ? damage(h, t, t.maxHp * (0.04 + (0.06 * (h.lvl - 1)) / 17), 'phys') || 0 : 0;
       heal(h, d * (t.type === 'hero' ? 1 : 0.25));
       h.pasT = 22 - (12 * (h.lvl - 1)) / 17;
@@ -344,10 +344,11 @@ function tryAttack(h, t, dt) {
   if (dist(h, t) <= atkRange(h) + t.r) {
     h.face = Math.atan2(t.y - h.y, t.x - h.x);
     if (h.atkT <= 0) {
-      if (h.kind === 'tryn') {
+      if (h.kind === 'tryndamere') {
         h.critA = t.type !== 'tower' && Math.random() < h.fury * 0.005 + h.itemCrit;
       }
-      h.itemCritSwing = h.kind !== 'tryn' && !(h.kind === 'duel' && h.fe > 0) && Math.random() < h.itemCrit;
+      h.itemCritSwing =
+        h.kind !== 'tryndamere' && !(h.kind === 'fiora' && h.fe > 0) && Math.random() < h.itemCrit;
       h.windD = ((WU[h.kind] || 0.2) / ASP(h)) * (h.kind === 'sett' && h.settRight ? 0.45 : 1);
       h.wind = h.windD;
       h.windT = t;

@@ -1,7 +1,7 @@
 'use strict';
-// Mordekaiser (internal kind 'iron'): skills, extra per-tick logic and 3D model.
+// Mordekaiser (kind 'mordekaiser'): skills, extra per-tick logic and 3D model.
 
-function castIron(h, i, ang, rk) {
+function castMordekaiser(h, i, ang, rk) {
   const C = Math.cos(ang),
     S = Math.sin(ang);
   h.recall = 0;
@@ -156,7 +156,7 @@ function endRealm() {
   }
 }
 
-function modelIron(team) {
+function modelMordekaiser(team) {
   const iron = hm(0x3b4850),
     edge = hm(0x7e9297),
     dark = hm(0x18292b),
@@ -217,7 +217,7 @@ function modelIron(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboIron(me, foe, ctx) {
+function aiComboMordekaiser(me, foe, ctx) {
   const { d, ultOK, killable, sc, hpP, cast, ready, NEW } = ctx;
   // 铁男：E 拉 → Q，对方孤立时优先 Q
   if (d < 640 + foe.r && (ultOK ?? (killable || sc > 0.25 || hpP < 0.45))) {

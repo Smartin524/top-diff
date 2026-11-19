@@ -62,7 +62,7 @@ function updHero(h, dt) {
       h[k] -= dt;
     }
   }
-  if (h.kind === 'wm') {
+  if (h.kind === 'jax') {
     if (h.jST > 0) {
       h.jST -= dt;
       if (h.jST <= 0) {
@@ -87,8 +87,8 @@ function updHero(h, dt) {
   if (h.attackSlow > 0) {
     h.attackSlow = Math.max(0, h.attackSlow - dt);
   }
-  if (h.kind === 'duel') {
-    updDuel(h, dt);
+  if (h.kind === 'fiora') {
+    updFiora(h, dt);
   }
   if (h.kind === 'sett') {
     updSett(h, dt);
@@ -99,7 +99,7 @@ function updHero(h, dt) {
   if (h.silence > 0) {
     h.silence = Math.max(0, h.silence - dt);
   }
-  if (h.kind === 'tryn' && G.t - h.lastCombat > 8) {
+  if (h.kind === 'tryndamere' && G.t - h.lastCombat > 8) {
     h.fury = Math.max(0, h.fury - 5 * dt);
   }
   if (h.qWin > 0) {
@@ -169,7 +169,7 @@ function updHero(h, dt) {
   if (!h.alive) {
     return;
   }
-  if (h.kind === 'rage' && G.t - h.lastCombat > 12) {
+  if (h.kind === 'renekton' && G.t - h.lastCombat > 12) {
     h.rage = Math.max(0, h.rage - 4 * dt);
   }
   if (h.potT > 0) {
@@ -235,7 +235,7 @@ function updHero(h, dt) {
           if (d.emp) {
             e.shred = d.shred;
             e.shredT = 4;
-          } else if (h.kind === 'tryn') {
+          } else if (h.kind === 'tryndamere') {
             h.fury = Math.min(100, h.fury + (e.type === 'hero' ? 5 : 2));
           } else {
             gainRage(h, e.type === 'hero' ? 10 : 2);

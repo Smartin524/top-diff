@@ -389,33 +389,33 @@ const SFX = {
     T(0.065, 5274, 5274, 0.28, 'sine', 0.035);
   }, // 叮——补刀进账
   // 各英雄普攻命中的声音：按武器区分（剑/斧/锤/拳…）
-  aa_rage: (T, N) => {
+  aa_renekton: (T, N) => {
     N(0, 0.12, 'bandpass', 900, 380, 1.2, 0.5);
     T(0, 220, 85, 0.1, 'sawtooth', 0.1);
   },
-  aa_bleed: (T, N) => {
+  aa_darius: (T, N) => {
     N(0, 0.16, 'lowpass', 1500, 240, 0.9, 0.6);
     T(0, 140, 52, 0.15, 'sine', 0.6);
     T(0, 420, 190, 0.06, 'square', 0.05);
   },
-  aa_blade: (T, N) => {
+  aa_aatrox: (T, N) => {
     N(0, 0.17, 'bandpass', 600, 1900, 1.5, 0.35);
     T(0.03, 170, 55, 0.16, 'sawtooth', 0.12);
   },
-  aa_iron: (T, N) => {
+  aa_mordekaiser: (T, N) => {
     N(0, 0.1, 'lowpass', 1200, 200, 1, 0.4);
     T(0, 310, 295, 0.26, 'triangle', 0.18);
     T(0, 947, 930, 0.2, 'sine', 0.07);
   },
-  aa_wm: (T, N) => {
+  aa_jax: (T, N) => {
     N(0, 0.06, 'bandpass', 2200, 1500, 3, 0.32);
     T(0, 520, 470, 0.09, 'triangle', 0.24);
   },
-  aa_duel: (T, N) => {
+  aa_fiora: (T, N) => {
     N(0, 0.08, 'highpass', 3500, 6000, 1, 0.26);
     T(0.02, 2400, 2300, 0.13, 'sine', 0.08);
   },
-  aa_tryn: (T, N) => {
+  aa_tryndamere: (T, N) => {
     N(0, 0.1, 'bandpass', 3000, 1200, 1.4, 0.42);
     T(0, 1500, 1200, 0.08, 'triangle', 0.06);
   },
@@ -586,13 +586,13 @@ function sfx(k, x, y, v) {
 
 // 技能施放声：[Q,W,E,R]；null 表示施放时不响，等命中瞬间再响
 const SKILL_SFX = {
-  rage: ['spin', 'emp', 'dash', 'roarBig'],
-  bleed: ['charge', 'emp', null, 'leap'],
-  blade: ['charge', 'heavy', 'dash', 'roarBig'],
-  iron: ['charge', 'shield', null, 'charge'],
-  wm: ['leap', 'emp', 'counter', 'charge'],
-  duel: ['dash', 'parryCast', 'emp', 'vital'],
-  tryn: ['heal', null, 'spin', 'roarBig'],
+  renekton: ['spin', 'emp', 'dash', 'roarBig'],
+  darius: ['charge', 'emp', null, 'leap'],
+  aatrox: ['charge', 'heavy', 'dash', 'roarBig'],
+  mordekaiser: ['charge', 'shield', null, 'charge'],
+  jax: ['leap', 'emp', 'counter', 'charge'],
+  fiora: ['dash', 'parryCast', 'emp', 'vital'],
+  tryndamere: ['heal', null, 'spin', 'roarBig'],
   garen: ['emp', 'shield', 'spin', 'charge'],
   sett: ['emp', 'charge', 'grab', 'leap']
 };
@@ -600,10 +600,10 @@ const SKILL_SFX = {
 function castSfx(h, i) {
   const v = h.isPlayer ? 1 : 0.6;
   let k = (SKILL_SFX[h.kind] || [])[i];
-  if (h.kind === 'iron' && i === 1 && !(h.w2 > 0)) {
+  if (h.kind === 'mordekaiser' && i === 1 && !(h.w2 > 0)) {
     k = 'heal';
   }
-  if (h.kind === 'wm' && i === 2 && !(h.ce > 0)) {
+  if (h.kind === 'jax' && i === 2 && !(h.ce > 0)) {
     k = null;
   }
   if (h.kind === 'garen' && i === 2 && !(h.ge > 0)) {

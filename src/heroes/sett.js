@@ -1,5 +1,5 @@
 'use strict';
-// Sett (internal kind 'sett'): skills, extra per-tick logic and 3D model.
+// Sett (kind 'sett'): skills, extra per-tick logic and 3D model.
 
 // Sett stores actual incoming damage as grit; cast snapshots prevent later damage changing W.
 const SETT = {

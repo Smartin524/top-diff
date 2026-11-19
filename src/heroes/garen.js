@@ -1,5 +1,5 @@
 'use strict';
-// Garen (internal kind 'garen'): skills, extra per-tick logic and 3D model.
+// Garen (kind 'garen'): skills, extra per-tick logic and 3D model.
 
 // Garen: simplified solo-lane tuning, sharing the existing damage and item systems.
 // Q duration: Riot patch 26.5; https://www.leagueoflegends.com/en-au/news/game-updates/league-of-legends-patch-26-5-notes/

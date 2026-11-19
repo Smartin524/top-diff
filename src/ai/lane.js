@@ -4,13 +4,13 @@
 /* ---------- 电脑：对线知识与预演搜索（legacy 为真时走旧打法，评测场用来对比） ---------- */
 // 强势期：各英雄 1~5 级 / 6~10 级 / 11 级以后的相对强度（1 为平均）
 const POWER = {
-  rage: [1.25, 1.05, 0.9],
-  bleed: [1.2, 1.1, 0.95],
-  blade: [0.95, 1.1, 1.05],
-  iron: [0.9, 1.05, 1.1],
-  wm: [0.85, 1, 1.25],
-  duel: [0.95, 1.05, 1.15],
-  tryn: [0.85, 1, 1.25],
+  renekton: [1.25, 1.05, 0.9],
+  darius: [1.2, 1.1, 0.95],
+  aatrox: [0.95, 1.1, 1.05],
+  mordekaiser: [0.9, 1.05, 1.1],
+  jax: [0.85, 1, 1.25],
+  fiora: [0.95, 1.05, 1.15],
+  tryndamere: [0.85, 1, 1.25],
   garen: [1.05, 1.05, 0.95],
   sett: [1.15, 1.05, 0.95]
 };
@@ -160,7 +160,7 @@ function towerPrep(me, list, tw) {
   return best;
 }
 
-const SHORT_TRADE = new Set(['rage', 'duel', 'blade', 'wm', 'tryn']); // 打一套就走的英雄；瑟提、莫德、诺手、蛮王、盖伦靠持续作战
+const SHORT_TRADE = new Set(['renekton', 'fiora', 'aatrox', 'jax', 'tryndamere']); // 打一套就走的英雄；瑟提、莫德、诺手、蛮王、盖伦靠持续作战
 
 const powerAt = h => {
   const p = POWER[h.kind] || [1, 1, 1];

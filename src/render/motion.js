@@ -6,13 +6,24 @@
 const MOTION_IDLE = {
   sett: { rR: 1.05, rL: 1.15, sR: -0.3, sL: 0.35, eR: 1.5, eL: 1.55, wy: 0, wz: 0, twist: -0.15, lean: 0.08 },
   garen: { rR: 0.85, rL: 0.5, sR: -0.3, sL: 0.5, eR: 0.35, eL: 0.5, wy: -0.45, wz: 0.25, lean: 0.04 },
-  rage: { rR: 0.72, rL: 0.54, sR: -0.5, sL: 0.5, eR: 0.35, eL: 0.5, wy: -0.4, wz: -0.12, lean: 0.18 },
-  bleed: { grip: 1, rR: 0.9, rL: 0.8, sR: -0.26, sL: 0.35, eR: 0.4, eL: 0.6, wy: -0.45, wz: 0.3, lean: 0.04 },
-  blade: { rR: 0.65, rL: 0.45, sR: -0.3, sL: 0.5, eR: 0.25, eL: 0.4, wy: -0.52, wz: -0.3, lean: 0.08 },
-  iron: { rR: 0.65, rL: 0.45, sR: -0.26, sL: 0.5, eR: 0.35, eL: 0.5, wy: -0.45, wz: -0.4, lean: 0.03 },
-  wm: { rR: 1.1, rL: 1.1, sR: 0, sL: 0, eR: 0.7, eL: 0.7, wy: -1.18, wz: 0.46, lean: 0.1, grip: 1 },
-  duel: { rR: 1.2, rL: 0.2, sR: -0.28, sL: 0.9, eR: 0.2, eL: 1, wy: 0, wz: 0.08, twist: -0.3, lean: 0.08 },
-  tryn: {
+  renekton: { rR: 0.72, rL: 0.54, sR: -0.5, sL: 0.5, eR: 0.35, eL: 0.5, wy: -0.4, wz: -0.12, lean: 0.18 },
+  darius: {
+    grip: 1,
+    rR: 0.9,
+    rL: 0.8,
+    sR: -0.26,
+    sL: 0.35,
+    eR: 0.4,
+    eL: 0.6,
+    wy: -0.45,
+    wz: 0.3,
+    lean: 0.04
+  },
+  aatrox: { rR: 0.65, rL: 0.45, sR: -0.3, sL: 0.5, eR: 0.25, eL: 0.4, wy: -0.52, wz: -0.3, lean: 0.08 },
+  mordekaiser: { rR: 0.65, rL: 0.45, sR: -0.26, sL: 0.5, eR: 0.35, eL: 0.5, wy: -0.45, wz: -0.4, lean: 0.03 },
+  jax: { rR: 1.1, rL: 1.1, sR: 0, sL: 0, eR: 0.7, eL: 0.7, wy: -1.18, wz: 0.46, lean: 0.1, grip: 1 },
+  fiora: { rR: 1.2, rL: 0.2, sR: -0.28, sL: 0.9, eR: 0.2, eL: 1, wy: 0, wz: 0.08, twist: -0.3, lean: 0.08 },
+  tryndamere: {
     rR: -0.28,
     rL: 0.3,
     sR: -0.12,
@@ -30,13 +41,13 @@ const JAX_R_IMPACT = 0.28;
 const HERO_GAIT = {
   sett: { pace: 0.034, stride: 0.57, bob: 4 },
   garen: { pace: 0.033, stride: 0.55, bob: 3 },
-  rage: { pace: 0.033, stride: 0.48, bob: 5 },
-  bleed: { pace: 0.031, stride: 0.5, bob: 3 },
-  blade: { pace: 0.034, stride: 0.58, bob: 4 },
-  iron: { pace: 0.025, stride: 0.42, bob: 2 },
-  wm: { pace: 0.042, stride: 0.67, bob: 6 },
-  duel: { pace: 0.046, stride: 0.46, bob: 2 },
-  tryn: { pace: 0.036, stride: 0.64, bob: 5 }
+  renekton: { pace: 0.033, stride: 0.48, bob: 5 },
+  darius: { pace: 0.031, stride: 0.5, bob: 3 },
+  aatrox: { pace: 0.034, stride: 0.58, bob: 4 },
+  mordekaiser: { pace: 0.025, stride: 0.42, bob: 2 },
+  jax: { pace: 0.042, stride: 0.67, bob: 6 },
+  fiora: { pace: 0.046, stride: 0.46, bob: 2 },
+  tryndamere: { pace: 0.036, stride: 0.64, bob: 5 }
 };
 
 const MOTION_ZERO = {
@@ -96,62 +107,62 @@ function recordHeroCast(h, i, before) {
     return;
   }
   // Aatrox E can reposition a live Q without replacing its swing animation.
-  if (h.kind === 'blade' && i === 2 && h._motionCast?.i === 0 && G.t - h._motionCast.start < 0.82) {
+  if (h.kind === 'aatrox' && i === 2 && h._motionCast?.i === 0 && G.t - h._motionCast.start < 0.82) {
     return;
   }
   // Attack empowers should not interrupt a current cast or attack.
-  if (i === 1 && ['rage', 'bleed', 'wm'].includes(h.kind)) {
+  if (i === 1 && ['renekton', 'darius', 'jax'].includes(h.kind)) {
     return;
   }
-  if (i === 2 && h.kind === 'duel') {
+  if (i === 2 && h.kind === 'fiora') {
     return;
   }
   // Riot Q/R clips: these buffs retain locomotion and attack poses.
-  if (h.kind === 'duel' && i === 3) {
+  if (h.kind === 'fiora' && i === 3) {
     return;
   }
   const times = {
     sett: [0, 0.95, 0.55, 0.85],
     garen: [0, 0, 3, 0.8],
-    rage: [0.32, 0, 0.3, 0.65],
-    bleed: [1.05, 0, 0.65, 0.64],
-    blade: [0.88, 0.55, 0.25, 0.7],
-    iron: [0.82, 0.45, 0.6, 0.7],
-    wm: [0.65, 0, 2.3, 0.68],
-    duel: [0.45, 1, 0, 0.45],
-    tryn: [0.4, 0.55, 0.6, 0.65]
+    renekton: [0.32, 0, 0.3, 0.65],
+    darius: [1.05, 0, 0.65, 0.64],
+    aatrox: [0.88, 0.55, 0.25, 0.7],
+    mordekaiser: [0.82, 0.45, 0.6, 0.7],
+    jax: [0.65, 0, 2.3, 0.68],
+    fiora: [0.45, 1, 0, 0.45],
+    tryndamere: [0.4, 0.55, 0.6, 0.65]
   };
   let hit = 0,
     duration = times[h.kind][i];
   if (h.kind === 'sett') {
     hit = [0, SETT.wWindup, 0.2, SETT.grabDuration][i];
   }
-  if (h.kind === 'wm' && i === 3) {
+  if (h.kind === 'jax' && i === 3) {
     hit = JAX_R_IMPACT;
   }
   if (h.kind === 'garen' && i === 3) {
     hit = 0.45;
   }
-  if (h.kind === 'bleed') {
+  if (h.kind === 'darius') {
     hit = [0.75, 0, 0.25, 0.3667][i];
   }
-  if (h.kind === 'blade') {
+  if (h.kind === 'aatrox') {
     hit = [0.6, 0.25, 0, 0][i];
   }
-  if (h.kind === 'iron') {
+  if (h.kind === 'mordekaiser') {
     hit = [0.5, 0, 0.5, 0.5][i];
   }
-  if ((h.kind === 'wm' || h.kind === 'duel') && i === 0) {
+  if ((h.kind === 'jax' || h.kind === 'fiora') && i === 0) {
     hit = h.dash?.t || 0.2;
     duration = hit + 0.25;
   }
-  if (h.kind === 'duel' && i === 1) {
+  if (h.kind === 'fiora' && i === 1) {
     hit = 0.75;
   }
-  if ((h.kind === 'tryn' || h.kind === 'rage') && i === 2) {
+  if ((h.kind === 'tryndamere' || h.kind === 'renekton') && i === 2) {
     duration = h.dash?.t || 0.5;
   }
-  if (h.kind === 'wm' && i === 2) {
+  if (h.kind === 'jax' && i === 2) {
     duration = h.ce > 0 ? 2.3 : 0.32;
     hit = h.ce > 0 ? 2 : 0;
   }
@@ -161,7 +172,7 @@ function recordHeroCast(h, i, before) {
     duration,
     hit,
     stage: before.stage || 0,
-    release: h.kind === 'wm' && i === 2 && !(h.ce > 0)
+    release: h.kind === 'jax' && i === 2 && !(h.ce > 0)
   };
 }
 
@@ -184,35 +195,35 @@ function heroMotion(e, c) {
       const right = e.wind > 0 ? e.settRight : e._motionAttack?.right;
       prep = right ? { rR: 0.65, eR: 1.9, twist: -0.45 } : { rL: 0.65, eL: 1.9, twist: 0.35 };
       hit = right ? { rR: 1.5, eR: 0.03, twist: 0.4, fwd: 18 } : { rL: 1.5, eL: 0.03, twist: -0.4, fwd: 18 };
-    } else if (e.kind === 'duel') {
+    } else if (e.kind === 'fiora') {
       prep = { rR: 0.7, eR: 1.1, wy: 0, wz: 0.1, twist: -0.6, fwd: -8, st: 0.4 };
       hit = { rR: 1.55, eR: 0.03, wy: 0, wz: 0, twist: 0.18, fwd: 24, crouch: -7, st: 0.8 };
-    } else if (e.kind === 'blade' && (e.wind > 0 ? e.pasT <= 0 : e._motionAttack?.passive)) {
+    } else if (e.kind === 'aatrox' && (e.wind > 0 ? e.pasT <= 0 : e._motionAttack?.passive)) {
       // Deathbringer Stance: a straight thrust, not a regular cleave.
       prep = { rR: 0.8, eR: 1.25, wy: 0, wz: 0.03, twist: -0.48, fwd: -12, st: 0.7 };
       hit = { rR: 1.5, eR: 0.02, wy: 0, wz: -0.04, twist: 0.1, fwd: 28, lean: 0.18, st: 1 };
     } else if (
       (e.kind === 'garen' && (e.wind > 0 ? e.gq > 0 : e._motionAttack?.emp)) ||
-      e.kind === 'iron' ||
-      (e.kind === 'tryn' && e.critA) ||
-      (e.kind === 'bleed' && (e.wind > 0 ? e.wBuff > 0 : e._motionAttack?.emp))
+      e.kind === 'mordekaiser' ||
+      (e.kind === 'tryndamere' && e.critA) ||
+      (e.kind === 'darius' && (e.wind > 0 ? e.wBuff > 0 : e._motionAttack?.emp))
     ) {
       prep = { rR: 2.5, eR: 0.65, wy: -0.1, wz: 1.65, twist: -0.2, lean: -0.15, st: 0.8 };
       hit = { rR: 1.3, eR: 0.12, wy: 0.1, wz: -0.6, lean: 0.3, crouch: -9, fwd: 13, st: 1 };
-    } else if (e.kind === 'blade') {
+    } else if (e.kind === 'aatrox') {
       prep = { rR: 1.6, eR: 0.7, wy: -1.7, wz: 0.55, twist: -0.65, st: 0.8 };
       hit = { rR: 1.3, eR: 0.15, wy: 0.8, wz: -0.25, twist: 0.5, lean: 0.2, st: 0.9 };
-    } else if (e.kind === 'wm') {
+    } else if (e.kind === 'jax') {
       prep = { rR: 1.8, eR: 0.7, wy: -1, wz: 1.1, twist: -0.5, st: 0.7 };
       hit = { rR: 1.3, eR: 0.1, wy: 0.5, wz: -0.3, twist: 0.4, st: 0.9 };
     }
-    if (e.kind === 'tryn' && e.critA) {
+    if (e.kind === 'tryndamere' && e.critA) {
       prep.grip = 1;
       hit.grip = 1;
       prep.lift = 14;
       hit.crouch = -16;
     }
-    if (e.kind === 'rage' && (e.swingN || 1) > 1 && e.swing > 0) {
+    if (e.kind === 'renekton' && (e.swingN || 1) > 1 && e.swing > 0) {
       const phase = (recovery * e.swingN) % 1;
       p = motionMix({ ...base, ...hit }, { ...base, ...prep }, Math.sin(phase * Math.PI) * 0.8);
     } else {
@@ -265,7 +276,7 @@ function heroMotion(e, c) {
       }
     } else if (kind === 'garen' && q === 3) {
       p = chop();
-    } else if (kind === 'rage' && q === 0) {
+    } else if (kind === 'renekton' && q === 0) {
       p = sample([
         [0, { rR: 1.4, wy: -1.2, st: 1 }],
         [d * 0.6, { rR: 1.5, wy: 1.2, twist: 0.5, st: 1 }],
@@ -273,7 +284,7 @@ function heroMotion(e, c) {
       ]);
       p.turn = -Math.PI * 2 * motionEase(t / d);
       p.crouch = -13 * Math.sin((Math.PI * t) / d);
-    } else if (kind === 'bleed' && q === 0) {
+    } else if (kind === 'darius' && q === 0) {
       p = sample([
         [0, {}],
         [0.5, { rR: 1.4, eR: 0.45, wy: -1.9, twist: -0.65, st: 0.8, grip: 1 }],
@@ -281,7 +292,7 @@ function heroMotion(e, c) {
         [0.9, { rR: 1.2, wy: 2.5, twist: 0.7, st: 0.7, grip: 1 }],
         [d, {}]
       ]);
-    } else if (kind === 'blade' && q === 0) {
+    } else if (kind === 'aatrox' && q === 0) {
       if (a.stage === 1) {
         p = sample([
           [0, {}],
@@ -293,16 +304,20 @@ function heroMotion(e, c) {
       } else {
         p = chop(a.stage === 2 ? 90 : 0);
       }
-    } else if ((kind === 'iron' && q === 0) || (kind === 'bleed' && q === 3) || (kind === 'wm' && q === 0)) {
+    } else if (
+      (kind === 'mordekaiser' && q === 0) ||
+      (kind === 'darius' && q === 3) ||
+      (kind === 'jax' && q === 0)
+    ) {
       p = chop();
-    } else if (kind === 'bleed' && q === 2) {
+    } else if (kind === 'darius' && q === 2) {
       p = sample([
         [0, {}],
         [0.19, { rR: 1.55, eR: 0.05, wy: -0.1, wz: 0.05, fwd: 16, grip: 1, st: 0.8 }],
         [0.25, { rR: 0.6, eR: 1.1, wy: 0.15, wz: 0.3, fwd: -12, lean: -0.15, grip: 1, st: 0.9 }],
         [d, {}]
       ]);
-    } else if (kind === 'duel' && (q === 0 || q === 1)) {
+    } else if (kind === 'fiora' && (q === 0 || q === 1)) {
       const block = {
         rR: 1.3,
         eR: 0.85,
@@ -325,7 +340,7 @@ function heroMotion(e, c) {
         [H + 0.07, { rR: 1.5, eR: 0.1, wy: 0, wz: 0, fwd: 18, st: 0.8 }],
         [d, {}]
       ]);
-    } else if (kind === 'wm' && q === 2) {
+    } else if (kind === 'jax' && q === 2) {
       if (e.ce > 0) {
         p = { ...base, rR: 2.8, eR: 0.15, rL: 1.1, eL: 0.9, wy: t * 17, wz: 0, wx: 0, st: 0.5 };
       } else {
@@ -335,7 +350,7 @@ function heroMotion(e, c) {
           [d, {}]
         ]);
       }
-    } else if (kind === 'tryn' && q === 2) {
+    } else if (kind === 'tryndamere' && q === 2) {
       p = {
         ...base,
         rR: 1.45,
@@ -349,7 +364,7 @@ function heroMotion(e, c) {
         st: 1,
         turn: (-Math.PI * 4 * t) / d
       };
-    } else if (kind === 'rage' && q === 2) {
+    } else if (kind === 'renekton' && q === 2) {
       p = {
         ...base,
         rR: 1.2,
@@ -362,9 +377,9 @@ function heroMotion(e, c) {
         st: 0.9,
         turn: (-Math.PI * 2 * t) / d
       };
-    } else if (q === 2 && kind === 'blade') {
+    } else if (q === 2 && kind === 'aatrox') {
       p = { ...base, rR: 0.35, eR: 0.2, wy: -1.3, wz: -0.12, rL: -0.4, lean: 0.45, crouch: -15, st: 0.7 };
-    } else if (kind === 'wm' && q === 3) {
+    } else if (kind === 'jax' && q === 3) {
       // Riot R video 3.52–4.30: coil, airborne overhead strike, landing.
       p = sample([
         [0, { crouch: -12, st: 0.6 }],
@@ -374,7 +389,7 @@ function heroMotion(e, c) {
         [0.38, { rR: 1.05, eR: 0.3, wz: -0.55, crouch: -16, lean: 0.18, st: 0.7 }],
         [d, {}]
       ]);
-    } else if (kind === 'blade' && q === 1) {
+    } else if (kind === 'aatrox' && q === 1) {
       // Infernal Chains launches from a low sword strike (Riot W .2–1.1).
       p = sample([
         [0, {}],
@@ -382,7 +397,7 @@ function heroMotion(e, c) {
         [H, { rR: 1.35, eR: 0.05, wy: 0, wz: -0.4, lean: 0.25, fwd: 18, grip: 1, st: 1 }],
         [d, {}]
       ]);
-    } else if (kind === 'tryn' && q === 1) {
+    } else if (kind === 'tryndamere' && q === 1) {
       // Mocking Shout: short chest/head gesture, sword stays behind him.
       p = sample([
         [0, {}],
@@ -403,7 +418,7 @@ function heroMotion(e, c) {
         ],
         [d, {}]
       ]);
-    } else if (kind === 'iron' && q === 3) {
+    } else if (kind === 'mordekaiser' && q === 3) {
       // Realm of Death: challenge with the mace aimed at the opponent.
       p = sample([
         [0, {}],
@@ -411,14 +426,14 @@ function heroMotion(e, c) {
         [H, { rR: 1.55, eR: 0.05, wy: 0, wz: 0.08, rL: 0.65, eL: 0.7, twist: -0.12, st: 0.5 }],
         [d, {}]
       ]);
-    } else if (kind === 'iron' && q === 2) {
+    } else if (kind === 'mordekaiser' && q === 2) {
       p = sample([
         [0, {}],
         [Math.max(0.06, H * 0.6), { rL: 1.55, eL: 0.05, sL: 0, rR: 0.65, wy: -0.5, twist: 0.3, st: 0.6 }],
         [Math.max(0.1, H), { rL: 0.6, eL: 1.2, sL: 0.35, twist: -0.25, st: 0.7 }],
         [d, {}]
       ]);
-    } else if (kind === 'rage' && q === 3) {
+    } else if (kind === 'renekton' && q === 3) {
       p = sample([
         [0, {}],
         [
@@ -439,7 +454,7 @@ function heroMotion(e, c) {
         ],
         [d, {}]
       ]);
-    } else if (kind === 'blade' && q === 3) {
+    } else if (kind === 'aatrox' && q === 3) {
       p = sample([
         [0, {}],
         [
@@ -460,7 +475,7 @@ function heroMotion(e, c) {
         ],
         [d, {}]
       ]);
-    } else if (kind === 'iron' && q === 1) {
+    } else if (kind === 'mordekaiser' && q === 1) {
       p = sample([
         [0, {}],
         [d * 0.35, { rL: 1.4, eL: 1.3, sL: -0.2, nod: 0.15, lean: 0.1, st: 0.4 }],
@@ -490,11 +505,11 @@ function heroMotion(e, c) {
     active = true;
   }
   // Counter Strike may end automatically, without another cast call.
-  if (e.kind === 'wm' && e.ce > 0) {
+  if (e.kind === 'jax' && e.ce > 0) {
     p = { ...base, rR: 2.8, eR: 0.15, rL: 1.1, eL: 0.9, wy: G.t * 17, wz: 0, st: 0.5 };
     active = true;
   }
-  if (e.kind === 'wm' && e.anim?.k === 'spin' && !(e.ce > 0) && !(a?.i === 3 && t < a.duration)) {
+  if (e.kind === 'jax' && e.anim?.k === 'spin' && !(e.ce > 0) && !(a?.i === 3 && t < a.duration)) {
     const f = clamp(e.anim.t / e.anim.d, 0, 1);
     p = { ...base, rR: 1.5, wy: -1.8 + 3.6 * f, twist: -0.5 + f, st: 1 };
     active = true;
@@ -505,7 +520,7 @@ function heroMotion(e, c) {
   if (e.recall > 0) {
     // Recall poses: observed default-skin model viewer, 2026-11-17. Timings are retargeted to the eight-second channel, not frame-exact imports.
     const rt = clamp(8 - e.recall, 0, 8);
-    if (e.kind === 'tryn') {
+    if (e.kind === 'tryndamere') {
       p = motionTrack(
         [
           [0, {}],
@@ -515,7 +530,7 @@ function heroMotion(e, c) {
         rt,
         base
       );
-    } else if (e.kind === 'bleed') {
+    } else if (e.kind === 'darius') {
       p = motionTrack(
         [
           [0, {}],
@@ -525,7 +540,7 @@ function heroMotion(e, c) {
         rt,
         base
       );
-    } else if (e.kind === 'wm') {
+    } else if (e.kind === 'jax') {
       p = motionTrack(
         [
           [0, {}],
@@ -550,7 +565,7 @@ function heroMotion(e, c) {
         rt,
         base
       );
-    } else if (e.kind === 'duel') {
+    } else if (e.kind === 'fiora') {
       p = motionTrack(
         [
           [0, {}],
@@ -561,7 +576,7 @@ function heroMotion(e, c) {
         rt,
         base
       );
-    } else if (e.kind === 'iron') {
+    } else if (e.kind === 'mordekaiser') {
       p = motionTrack(
         [
           [0, {}],
@@ -573,7 +588,7 @@ function heroMotion(e, c) {
         rt,
         base
       );
-    } else if (e.kind === 'blade') {
+    } else if (e.kind === 'aatrox') {
       p = motionTrack(
         [
           [0, {}],
@@ -585,7 +600,7 @@ function heroMotion(e, c) {
         rt,
         base
       );
-    } else if (e.kind === 'rage') {
+    } else if (e.kind === 'renekton') {
       p = motionTrack(
         [
           [0, {}],
@@ -645,7 +660,7 @@ function solveWeaponHand(arm, weapon, socket, side) {
 
 // Grounded recall props keep the real tip on the floor, then solve the hand to the hilt.
 function posePlantedRecall(e, u, m) {
-  if (!(e.recall > 0) || !['garen', 'blade', 'iron'].includes(e.kind) || 8 - e.recall < 1.5) {
+  if (!(e.recall > 0) || !['garen', 'aatrox', 'mordekaiser'].includes(e.kind) || 8 - e.recall < 1.5) {
     return;
   }
   const tipLength = TRAIL_TIPS[e.kind];
@@ -690,24 +705,24 @@ function finishHeroMotion(e, u, m, motion, dt) {
 // A small, reused ribbon follows the real weapon tip instead of a generic ground arc.
 const TRAIL_COLORS = {
   garen: 0xf2d284,
-  rage: 0xdfc58b,
-  bleed: 0xc8d2de,
-  blade: 0xe65050,
-  iron: 0x54d6b4,
-  wm: 0xeac46c,
-  duel: 0xb2def2,
-  tryn: 0xe1c9a0
+  renekton: 0xdfc58b,
+  darius: 0xc8d2de,
+  aatrox: 0xe65050,
+  mordekaiser: 0x54d6b4,
+  jax: 0xeac46c,
+  fiora: 0xb2def2,
+  tryndamere: 0xe1c9a0
 };
 
 const TRAIL_TIPS = {
   garen: 283,
-  rage: 230,
-  bleed: 290,
-  blade: 290,
-  iron: 306,
-  wm: 352,
-  duel: 280,
-  tryn: 290
+  renekton: 230,
+  darius: 290,
+  aatrox: 290,
+  mordekaiser: 306,
+  jax: 352,
+  fiora: 280,
+  tryndamere: 290
 };
 
 function updateWeaponTrail(e, u, m, active, dt) {

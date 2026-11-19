@@ -91,7 +91,7 @@ function updHud() {
   setW($('hpFill'), clamp((p.hp / p.maxHp) * 100, 0, 100));
   setW($('hpLag'), clamp((Math.max(p.hp, p.hpLag || 0) / p.maxHp) * 100, 0, 100));
   $('hpTxt').textContent = Math.ceil(p.hp) + ' / ' + Math.round(p.maxHp);
-  if (p.kind === 'rage') {
+  if (p.kind === 'renekton') {
     setW($('resFill'), p.rage);
     $('resFill').style.background = p.rage >= 50 ? 'var(--rage)' : '#a8663a';
     $('resTxt').textContent = '怒气 ' + Math.floor(p.rage) + (p.rage >= 50 ? ' · 下个技能强化' : '');
@@ -108,11 +108,11 @@ function updHud() {
     setW($('resFill'), (1 - wait / 8) * 100);
     $('resFill').style.background = '#9fbf85';
     $('resTxt').textContent = wait > 0 ? '坚韧 ' + wait.toFixed(1) + ' 秒' : '坚韧 · 持续回复';
-  } else if (p.kind === 'tryn') {
+  } else if (p.kind === 'tryndamere') {
     setW($('resFill'), p.fury);
     $('resFill').style.background = '#e5523a';
     $('resTxt').textContent = '狂怒 ' + Math.floor(p.fury) + ' · 暴击 ' + Math.round(p.fury * 0.5) + '%';
-  } else if (p.kind === 'blade') {
+  } else if (p.kind === 'aatrox') {
     const cd = 24 - (12 * (p.lvl - 1)) / 17;
     setW($('resFill'), clamp(1 - p.pasT / cd, 0, 1) * 100);
     $('resFill').style.background = p.pasT <= 0 ? '#e5383b' : '#7a2a2a';
@@ -137,7 +137,7 @@ function updHud() {
           ? ' cding'
           : noMp
             ? ''
-            : p.kind === 'rage' && p.rage >= 50 && i < 3 && !(i === 2 && p.e2 <= 0)
+            : p.kind === 'renekton' && p.rage >= 50 && i < 3 && !(i === 2 && p.e2 <= 0)
               ? ' emp'
               : ' ready');
     $('ci' + i).style.height = (rk < 1 ? 0 : clamp((cd / full) * 100, 0, 100)) + '%';

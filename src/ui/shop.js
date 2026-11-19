@@ -59,7 +59,7 @@ function shopGroups(h, view, filter, query) {
       }
     } // 常用基础小件始终显示，不依赖核心装备的合成路线
     groups = [
-      { name: '出门装', ids: [h.kind === 'iron' ? 'dring' : 'dblade', 'dshield', 'potion'] },
+      { name: '出门装', ids: [h.kind === 'mordekaiser' ? 'dring' : 'dblade', 'dshield', 'potion'] },
       { name: '基础小件', ids: byCost(basics) },
       { name: '进阶小件', ids: byCost(mids) },
       { name: '核心装备', ids: core },
@@ -67,7 +67,7 @@ function shopGroups(h, view, filter, query) {
       {
         name: '对局选择',
         ids:
-          h.kind === 'iron'
+          h.kind === 'mordekaiser'
             ? ['i3157', 'i3065', 'i3075', 'i6665']
             : ['i3153', 'i3071', 'i6333', 'i3065', 'i3075', 'i3143']
       }
@@ -130,7 +130,7 @@ function buildShop() {
   V.shopQuery = '';
   V.sell = null;
   V.shopStamp = '';
-  V.sel = G.player.kind === 'iron' ? 'dshield' : 'dblade';
+  V.sel = G.player.kind === 'mordekaiser' ? 'dshield' : 'dblade';
   V.shopMsg = '';
   $('shopSearch').value = '';
   $('shopFilters').innerHTML = Object.entries(SHOP_FILTERS)

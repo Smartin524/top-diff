@@ -1,7 +1,7 @@
 'use strict';
-// Aatrox (internal kind 'blade'): skills, extra per-tick logic and 3D model.
+// Aatrox (kind 'aatrox'): skills, extra per-tick logic and 3D model.
 
-function castBlade(h, i, ang, rk, tx, ty) {
+function castAatrox(h, i, ang, rk, tx, ty) {
   const C = Math.cos(ang),
     S = Math.sin(ang);
   h.recall = 0;
@@ -194,7 +194,7 @@ function castBlade(h, i, ang, rk, tx, ty) {
   return true;
 }
 
-function modelBlade(team) {
+function modelAatrox(team) {
   const red = hm(0x8a3139),
     muscle = hm(0xb24b48),
     dark = hm(0x292631),
@@ -321,7 +321,7 @@ function modelBlade(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboBlade(me, foe, ctx) {
+function aiComboAatrox(me, foe, ctx) {
   const { d, ultOK, killable, hpP, sc, ready, cast, castAt } = ctx;
   // 剑魔：W 先手，Q 蓄力时用 E 把距离调到甜区
   if (d < 600 && (ultOK ?? (killable || hpP < 0.55 || sc > 0.4))) {

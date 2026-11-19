@@ -1,7 +1,7 @@
 'use strict';
-// Tryndamere (internal kind 'tryn'): skills, extra per-tick logic and 3D model.
+// Tryndamere (kind 'tryndamere'): skills, extra per-tick logic and 3D model.
 
-function castTryn(h, i, ang, rk, tx, ty) {
+function castTryndamere(h, i, ang, rk, tx, ty) {
   const C = Math.cos(ang),
     S = Math.sin(ang);
   if (i === 0) {
@@ -82,7 +82,7 @@ function castTryn(h, i, ang, rk, tx, ty) {
   return true;
 }
 
-function modelTryn(team) {
+function modelTryndamere(team) {
   const skin = hm(0xc79775),
     shade = hm(0xa67459),
     dark = hm(0x3c3030),
@@ -179,7 +179,7 @@ function modelTryn(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboTryn(me, foe, ctx) {
+function aiComboTryndamere(me, foe, ctx) {
   const { hpP, d, sc, killable, NEW, inAA, cast } = ctx;
   if (hpP < 0.18 && d < 700) {
     cast(3);

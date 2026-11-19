@@ -1,7 +1,7 @@
 'use strict';
-// Fiora (internal kind 'duel'): skills, extra per-tick logic and 3D model.
+// Fiora (kind 'fiora'): skills, extra per-tick logic and 3D model.
 
-function castDuel(h, i, ang, rk, tx, ty) {
+function castFiora(h, i, ang, rk, tx, ty) {
   const C = Math.cos(ang),
     S = Math.sin(ang);
   if (i === 0) {
@@ -141,7 +141,7 @@ function castDuel(h, i, ang, rk, tx, ty) {
   return true;
 }
 
-function duelZone(h, t) {
+function fioraZone(h, t) {
   h.zone = {
     x: t.x,
     y: t.y,
@@ -176,7 +176,7 @@ function tryVital(h, t) {
       v.hits++;
       if (!v.sides.length) {
         if (t.alive) {
-          duelZone(h, t);
+          fioraZone(h, t);
         }
         h.vit = null;
         h.vitCd = 1.75;
@@ -190,7 +190,7 @@ function tryVital(h, t) {
   return false;
 }
 
-function updDuel(h, dt) {
+function updFiora(h, dt) {
   if (h.feT <= 0) {
     h.fe = 0;
   }
@@ -218,7 +218,7 @@ function updDuel(h, dt) {
     }
     if (!v.t.alive) {
       if (v.ult && v.hits > 0) {
-        duelZone(h, v.t);
+        fioraZone(h, v.t);
       }
       h.vit = null;
       h.vitCd = 1.75;
@@ -239,7 +239,7 @@ function updDuel(h, dt) {
   }
 }
 
-function modelDuel(team) {
+function modelFiora(team) {
   const coat = hm(0xe1dcd5),
     dark = hm(0x292a3b),
     blue = hm(0x4a5369),
@@ -300,7 +300,7 @@ function modelDuel(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboDuel(me, foe, ctx) {
+function aiComboFiora(me, foe, ctx) {
   const { d, ultOK, killable, sc, hpP, inAA, NEW, ready, cast, castAt } = ctx;
   if (d < 520 && (ultOK ?? (killable || sc > 0.3 || hpP < 0.45))) {
     cast(3);
@@ -327,7 +327,7 @@ function aiComboDuel(me, foe, ctx) {
       (foe.gq > 0 || foe.wBuff > 0 || foe.jw > 0 || foe.critA || foe.sq > 0)) ||
       (foe.dash && d < 420) ||
       (foe.ce > 0 && foe.ce < 0.35 && d < 430) ||
-      (foe.kind === 'bleed' && foe.qHold > 0 && foe.qHold < 0.35 && d < 480))
+      (foe.kind === 'darius' && foe.qHold > 0 && foe.qHold < 0.35 && d < 480))
   ) {
     cast(1, 0.05);
   } // 剑姬：看到对面关键技能出手就格挡

@@ -2,7 +2,7 @@
 // Match state (G), unit creation, stat recalculation and derived combat stats.
 
 let G = null,
-  pick = 'rage',
+  pick = 'renekton',
   foePick = 'rand',
   diff = 1,
   mode = 'std';
@@ -339,10 +339,10 @@ const AD = h =>
   h.ad +
   (h.might > 0 ? mightAD(h) : 0) +
   (h.we > 0 ? h.ad * R5([0.2, 0.3, 0.4], h.ranks[3]) : 0) +
-  (h.kind === 'tryn' && h.ranks[0] > 0 ? trynAD(h) : 0) -
+  (h.kind === 'tryndamere' && h.ranks[0] > 0 ? tryndamereAD(h) : 0) -
   (h.mockT > 0 ? h.mockAD : 0);
 
-const trynAD = h =>
+const tryndamereAD = h =>
   Math.min(
     R5([20, 35, 50, 65, 80], h.ranks[0]),
     (R5([20, 35, 50, 65, 80], h.ranks[0]) / 90) * (1 - h.hp / h.maxHp) * 100
@@ -359,13 +359,13 @@ const need = l => 280 + 100 * (l - 1);
 
 // 位移/突进：[技能序号, 位移距离, 位移后能打到的额外射程（0 表示接普攻）]。电脑据此判断对面能从多远打到自己、能往哪跑多远
 const MOBI = {
-  rage: [[2, 450, 0]],
-  bleed: [[3, 475, 0]],
-  blade: [[2, 300, 625]],
-  iron: [],
-  wm: [[0, 700, 0]],
-  duel: [[0, 400, 260]],
-  tryn: [[2, 660, 0]],
+  renekton: [[2, 450, 0]],
+  darius: [[3, 475, 0]],
+  aatrox: [[2, 300, 625]],
+  mordekaiser: [],
+  jax: [[0, 700, 0]],
+  fiora: [[0, 400, 260]],
+  tryndamere: [[2, 660, 0]],
   garen: [],
   sett: []
 };
@@ -383,11 +383,11 @@ function threatRange(att, def) {
     rdy = i => skillReady(att, i);
   let best = Math.max(base, ...[0, 1, 2].map(i => (rdy(i) ? R[i] || 0 : 0)));
   for (const [i, dashD, extra] of MOBI[att.kind] || []) {
-    if (rdy(i) || (att.kind === 'rage' && i === 2 && att.e2 > 0)) {
+    if (rdy(i) || (att.kind === 'renekton' && i === 2 && att.e2 > 0)) {
       best = Math.max(best, dashD + Math.max(base, extra));
     }
   }
-  if (att.kind === 'rage' && att.e2 > 0 && rdy(2)) {
+  if (att.kind === 'renekton' && att.e2 > 0 && rdy(2)) {
     best = Math.max(best, 900);
   } // 鳄鱼一段 E 后还能再冲一段
   const sp = SPEEDUP[att.kind];
@@ -422,13 +422,13 @@ function escapeRange(h) {
 const SRNG = {
   garen: [0, 0, 325, 400],
   sett: [0, 790, 460, 400],
-  rage: [400, 0, 450, 375],
-  bleed: [460, 0, 535, 475],
-  blade: [625, 825, 300, 0],
-  iron: [675, 0, 700, 650],
-  wm: [700, 0, 375, 300],
-  duel: [400, 750, 0, 500],
-  tryn: [0, 850, 660, 0]
+  renekton: [400, 0, 450, 375],
+  darius: [460, 0, 535, 475],
+  aatrox: [625, 825, 300, 0],
+  mordekaiser: [675, 0, 700, 650],
+  jax: [700, 0, 375, 300],
+  fiora: [400, 750, 0, 500],
+  tryndamere: [0, 850, 660, 0]
 };
 
 const WU = Object.fromEntries(Object.entries(CHAMPION_DATA).map(([kind, data]) => [kind, data.windup]));
@@ -438,8 +438,8 @@ const ASP = h =>
     2.5,
     (h.as +
       CHAMPION_DATA[h.kind].attackSpeedRatio *
-        ((h.kind === 'wm' ? (h.jS || 0) * (0.05 + 0.015 * Math.floor((h.lvl - 1) / 3)) : 0) +
-          (h.kind === 'duel' && h.fe > 0 ? R5([0.5, 0.6, 0.7, 0.8, 0.9], h.ranks[2]) : 0))) *
+        ((h.kind === 'jax' ? (h.jS || 0) * (0.05 + 0.015 * Math.floor((h.lvl - 1) / 3)) : 0) +
+          (h.kind === 'fiora' && h.fe > 0 ? R5([0.5, 0.6, 0.7, 0.8, 0.9], h.ranks[2]) : 0))) *
       (h.attackSlow > 0 ? 0.75 : 1)
   );
 
@@ -447,9 +447,9 @@ const jwDmg = h => R5([50, 85, 120, 155, 190], h.ranks[1]) + 0.6 * h.ap;
 
 const atkRange = h =>
   h.range +
-  (h.kind === 'wm' && h.jw > 0 ? 50 : 0) +
-  (h.wBuff > 0 ? (h.kind === 'rage' ? 50 : 25) : 0) +
-  (h.kind === 'blade' && h.pasT <= 0 ? 50 : 0);
+  (h.kind === 'jax' && h.jw > 0 ? 50 : 0) +
+  (h.wBuff > 0 ? (h.kind === 'renekton' ? 50 : 25) : 0) +
+  (h.kind === 'aatrox' && h.pasT <= 0 ? 50 : 0);
 
 function movingTowardEnemy(h) {
   const t = enemyHero(h);

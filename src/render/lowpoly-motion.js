@@ -1,5 +1,5 @@
 const heroClips = {
-  blade: {
+  aatrox: {
     idle: 'Sheathe_Idle',
     run: 'Sheathe_Run_Slow',
     ready: 'Idle1',
@@ -15,21 +15,21 @@ const heroClips = {
     recall: 'Recall_Base',
     skills: [null, null, null, 'Spell4_Base']
   },
-  bleed: {
+  darius: {
     idle: 'Idle1',
     run: 'Run',
     attack: ['Attack1', 'Attack2'],
     recall: 'Recall',
     skills: ['Spell1', null, 'Spell3', 'Spell4']
   },
-  rage: {
+  renekton: {
     idle: 'Idle1',
     run: 'Run',
     attack: ['Attack1', 'Attack2'],
     recall: 'Channel',
     skills: ['Spell1', null, 'Spell3', 'Spell4']
   },
-  iron: {
+  mordekaiser: {
     idle: 'Idle.anm',
     ready: 'Battle_Idle',
     run: 'Walk',
@@ -37,14 +37,14 @@ const heroClips = {
     recall: 'recall.anm',
     skills: ['Spell1', 'Spell2_Intro.anm', 'Spell3_Cast.anm', 'Spell4']
   },
-  wm: {
+  jax: {
     idle: 'Idle1_Base',
     run: 'Run_Base',
     attack: ['Attack_1.anm', 'Attack_2.anm'],
     recall: 'Recall',
     skills: ['Spell1', null, 'Spell3_B_Idle.anm', 'Spell4']
   },
-  duel: {
+  fiora: {
     idle: 'Fiora_Idle1.anm',
     run: 'RunWalk',
     attack: ['Attack1', 'Attack2'],
@@ -59,7 +59,7 @@ const heroClips = {
     recall: 'Recall',
     skills: [null, 'Sett_spell2.anm', 'Spell3_Both', 'Spell4_Grab']
   },
-  tryn: {
+  tryndamere: {
     idle: 'Idle1',
     run: 'Run',
     attack: ['Attack1', 'Attack2'],
@@ -77,7 +77,7 @@ function livePose(e, rig) {
   }
   if (e.recall > 0) {
     const elapsed = 8 - e.recall;
-    if (['rage', 'duel'].includes(e.kind)) {
+    if (['renekton', 'fiora'].includes(e.kind)) {
       return elapsed < 0.6 ? { name: 'Channel_Wndup', phase: elapsed / 0.6 } : { name: 'Channel' };
     }
     return { name: set.recall, phase: clamp(elapsed / 8, 0, 1) };
@@ -87,18 +87,18 @@ function livePose(e, rig) {
   }
   const cast = e._motionCast;
   const attacking = e.wind > 0 || e.swing > 0;
-  const instantBuff = e.kind === 'tryn' && (cast?.i === 0 || cast?.i === 3);
+  const instantBuff = e.kind === 'tryndamere' && (cast?.i === 0 || cast?.i === 3);
   if (cast && t >= cast.start && t - cast.start < cast.duration && !(attacking && instantBuff)) {
     const elapsed = t - cast.start,
       i = cast.i;
     let name = set.skills[i];
-    if (e.kind === 'blade' && i === 0) {
+    if (e.kind === 'aatrox' && i === 0) {
       name = e.we > 0 ? ['Q1_Ult', 'Q2_Ult', 'Q3_Ult'][cast.stage] : name[cast.stage];
     }
-    if (e.kind === 'wm' && i === 2 && e.ce > 0) {
+    if (e.kind === 'jax' && i === 2 && e.ce > 0) {
       return { name: moving ? 'Spell3_Run' : 'Spell3_Idle' };
     }
-    if (e.kind === 'iron' && i === 1 && !(e.w2 > 0)) {
+    if (e.kind === 'mordekaiser' && i === 1 && !(e.w2 > 0)) {
       name = 'Spell2_Consume_Shield.anm';
     }
     if (e.kind === 'sett' && i === 1 && e.shield > e.maxHp * 0.35) {
@@ -115,7 +115,7 @@ function livePose(e, rig) {
     }
     // Darius Q: the sampled clip is only the spin, so hold the cocked axe through the
     // windup and play one full revolution around the real damage frame.
-    if (e.kind === 'bleed' && i === 0 && cast.hit > 0) {
+    if (e.kind === 'darius' && i === 0 && cast.hit > 0) {
       const spinStart = cast.hit - 0.24,
         spinEnd = cast.hit + 0.12;
       const phase =
@@ -130,7 +130,7 @@ function livePose(e, rig) {
       let phase = elapsed / cast.duration;
       // Keep the strike inside the game's actual damage window despite shorter casts.
       if (cast.hit > 0 && cast.hit < cast.duration) {
-        const contact = e.kind === 'blade' && i === 0 ? [0.85, 0.65, 0.62][cast.stage] : 0.55;
+        const contact = e.kind === 'aatrox' && i === 0 ? [0.85, 0.65, 0.62][cast.stage] : 0.55;
         phase =
           elapsed < cast.hit
             ? (contact * elapsed) / cast.hit
@@ -151,16 +151,16 @@ function livePose(e, rig) {
     if (e.kind === 'garen' && emp) {
       name = 'Spell1';
     }
-    if (e.kind === 'bleed' && emp) {
+    if (e.kind === 'darius' && emp) {
       name = 'Spell2';
     }
-    if (e.kind === 'rage' && (emp || (e.swingN > 1 && !winding))) {
+    if (e.kind === 'renekton' && (emp || (e.swingN > 1 && !winding))) {
       name = e.wEmp || e.swingN === 3 ? 'Spell2U' : 'Spell2';
     }
-    if (e.kind === 'wm' && emp) {
+    if (e.kind === 'jax' && emp) {
       name = 'Spell2';
     }
-    if (e.kind === 'blade') {
+    if (e.kind === 'aatrox') {
       if (e.we > 0) {
         name = variant ? 'Attack2_Ult' : 'Attack1_Ult';
       }
@@ -182,7 +182,7 @@ function livePose(e, rig) {
       name = 'Attack' + (hand ? 2 : 1) + (winding ? '_Start' : '_Hit');
       return { name, phase: winding ? 1 - e.wind / e.windD : 1 - e.swing / e.swingD };
     }
-    if (e.kind === 'tryn' && e.critA) {
+    if (e.kind === 'tryndamere' && e.critA) {
       name = 'Crit';
     }
     const contact = e.kind === 'garen' && emp ? 0.34 : 0.45;
@@ -197,23 +197,23 @@ function livePose(e, rig) {
     rig.lastThreat = t;
   }
   const ready = t - (rig.lastThreat ?? -Infinity) < 1.25 || (e.lastCombat >= 0 && t - e.lastCombat < 3);
-  if (e.kind === 'blade' && ready && !(e.we > 0)) {
+  if (e.kind === 'aatrox' && ready && !(e.we > 0)) {
     return { name: moving ? 'High_guard_run' : 'High_guard' };
   }
-  if (e.kind === 'blade' && e.we > 0) {
+  if (e.kind === 'aatrox' && e.we > 0) {
     return { name: moving ? 'Run_Ult' : 'Idle_Ult_Base' };
   }
 
   if (e.kind === 'garen' && e.gq > 0) {
     return { name: moving ? 'Run_Spell1' : 'Standing_Q' };
   }
-  if (e.kind === 'bleed' && e.wBuff > 0) {
+  if (e.kind === 'darius' && e.wBuff > 0) {
     return { name: moving ? 'Spell2_Run' : 'Spell2_Idle' };
   }
-  if (e.kind === 'iron' && e.w2 > 0) {
+  if (e.kind === 'mordekaiser' && e.w2 > 0) {
     return { name: moving ? 'Spell2_Walk' : 'Spell2_Idle' };
   }
-  if (e.kind === 'wm' && e.ce > 0) {
+  if (e.kind === 'jax' && e.ce > 0) {
     return { name: moving ? 'Spell3_Run' : 'Spell3_Idle' };
   }
   if (e.kind === 'sett' && moving && e.sqMove > 0) {
@@ -249,7 +249,7 @@ function swordTransition(pose, rig) {
 const poseCache = new Map();
 // Idle loops whose source sway reads as jitter on these chunky bodies: play slower
 // (rate) and pull each joint part of the way toward its average direction (calm).
-const CLIP_TUNE = { 'tryn/Idle1': { rate: 0.55, calm: 0.5 } };
+const CLIP_TUNE = { 'tryndamere/Idle1': { rate: 0.55, calm: 0.5 } };
 const meanCache = new Map();
 function clipMean(key, bytes) {
   if (meanCache.has(key)) {
@@ -278,7 +278,7 @@ function samplePose(e, u) {
     sample: new THREE.Vector3()
   });
   let pose = livePose(e, rig);
-  if (e.kind === 'blade') {
+  if (e.kind === 'aatrox') {
     pose = swordTransition(pose, rig);
   }
   const key = library[pose.name] ? pose.name : heroClips[e.kind].idle;
@@ -427,7 +427,7 @@ function fitLowPolyWeapon(e, u, rig) {
   wp.position.copy(handPos(u));
   let left,
     right = 0;
-  if (e.kind === 'blade') {
+  if (e.kind === 'aatrox') {
     const high = name.startsWith('High_guard');
     const sheathed = name === 'Sheathe_Idle' || name === 'Sheathe_Run_Slow';
     const drawing = name === 'idle_in_Base',
@@ -455,18 +455,18 @@ function fitLowPolyWeapon(e, u, rig) {
   if (e.kind === 'garen' && ['Standing_Q', 'Run_Spell1', 'Spell1'].includes(name)) {
     left = -48;
   }
-  if (e.kind === 'wm' && !(e.ce > 0)) {
+  if (e.kind === 'jax' && !(e.ce > 0)) {
     left = 0;
     right = 64;
   }
   if (
-    ['blade', 'iron', 'bleed'].includes(e.kind) &&
+    ['aatrox', 'mordekaiser', 'darius'].includes(e.kind) &&
     e._motionCast &&
     G.t - e._motionCast.start < e._motionCast.duration
   ) {
     left = -36;
   }
-  if (e.kind === 'bleed') {
+  if (e.kind === 'darius') {
     orientAxeEdge(rig, wp);
   } else {
     wp.quaternion.setFromUnitVectors(bladeAxis, weaponDir);

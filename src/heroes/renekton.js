@@ -1,8 +1,8 @@
 'use strict';
-// Renekton (internal kind 'rage'): skills, extra per-tick logic and 3D model.
+// Renekton (kind 'renekton'): skills, extra per-tick logic and 3D model.
 
 // Renekton skills. Returns true/false to end the cast, undefined to pay cost and start the cooldown.
-function castRage(h, i, ang, rk, units) {
+function castRenekton(h, i, ang, rk, units) {
   if (i === 0) {
     const emp = useRage(h),
       dmg = emp ? R5([90, 135, 180, 225, 270], rk) + 1.4 * bAD(h) : R5([60, 90, 120, 150, 180], rk) + bAD(h),
@@ -69,7 +69,7 @@ function castRage(h, i, ang, rk, units) {
   }
 }
 
-function modelRage(team) {
+function modelRenekton(team) {
   const skin = hm(0x60734a),
     light = hm(0x9b9e65),
     dark = hm(0x303e2a),
@@ -194,7 +194,7 @@ function modelRage(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboRage(me, foe, ctx) {
+function aiComboRenekton(me, foe, ctx) {
   const { d, ultOK, killable, hpP, sc, ready, inAA, justHit, NEW, cast, sMe, fw, myOff, castAt } = ctx;
   // 鳄鱼：E 上 → A → W 晕 → Q → E 回
   if (d < 450 && (ultOK ?? (killable || hpP < 0.45 || sc > 0.5))) {

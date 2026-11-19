@@ -1,5 +1,5 @@
 'use strict';
-// Darius (internal kind 'bleed'): skills, extra per-tick logic and 3D model.
+// Darius (kind 'darius'): skills, extra per-tick logic and 3D model.
 
 function addBleed(src, tgt, n) {
   if (tgt.type === 'tower' || !tgt.alive) {
@@ -24,7 +24,7 @@ function addBleed(src, tgt, n) {
 }
 
 // Darius skills. Same return contract as castRage.
-function castBleed(h, i, ang, rk, units) {
+function castDarius(h, i, ang, rk, units) {
   if (i === 0) {
     h.anim = { k: 'windQ', t: 0, d: 0.75 };
     h.qHold = 0.75;
@@ -166,7 +166,7 @@ function castBleed(h, i, ang, rk, units) {
   }
 }
 
-function modelBleed(team) {
+function modelDarius(team) {
   const steel = hm(0x495463),
     edge = hm(0x9da8b3),
     dark = hm(0x222932),
@@ -301,7 +301,7 @@ function modelBleed(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboBleed(me, foe, ctx) {
+function aiComboDarius(me, foe, ctx) {
   const { NEW, d, fP, inAA, ready, killable, sc, cast, justHit } = ctx;
   // 诺手：E 拉过来趁减速外圈 Q，平 A 接 W 叠流血，进斩杀线放 R
   const st = foe.bleed ? foe.bleed.s : 0,

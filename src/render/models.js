@@ -109,18 +109,27 @@ function modelTower(e) {
   return g;
 }
 
-const WSC = { garen: 0.6, rage: 0.6, bleed: 0.6, blade: 0.78, iron: 0.7, wm: 0.62, duel: 0.7, tryn: 0.7 }; // 武器缩放：长度控制在身高的 1~1.4 倍
+const WSC = {
+  garen: 0.6,
+  renekton: 0.6,
+  darius: 0.6,
+  aatrox: 0.78,
+  mordekaiser: 0.7,
+  jax: 0.62,
+  fiora: 0.7,
+  tryndamere: 0.7
+}; // 武器缩放：长度控制在身高的 1~1.4 倍
 
 const RIG = {
   sett: [110, 218],
   garen: [110, 218],
-  tryn: [112, 214],
-  rage: [110, 212],
-  bleed: [110, 218],
-  blade: [110, 210],
-  iron: [110, 208],
-  wm: [110, 212],
-  duel: [112, 218]
+  tryndamere: [112, 214],
+  renekton: [110, 212],
+  darius: [110, 218],
+  aatrox: [110, 210],
+  mordekaiser: [110, 208],
+  jax: [110, 212],
+  fiora: [112, 218]
 };
 
 const _hv = new THREE.Vector3();
@@ -187,13 +196,13 @@ function makeModel(e) {
   const m =
     e.type === 'hero'
       ? {
-          rage: modelRage,
-          bleed: modelBleed,
-          blade: modelBlade,
-          iron: modelIron,
-          wm: modelWM,
-          duel: modelDuel,
-          tryn: modelTryn,
+          renekton: modelRenekton,
+          darius: modelDarius,
+          aatrox: modelAatrox,
+          mordekaiser: modelMordekaiser,
+          jax: modelJax,
+          fiora: modelFiora,
+          tryndamere: modelTryndamere,
           garen: modelGaren,
           sett: modelSett
         }[e.kind](e.team)

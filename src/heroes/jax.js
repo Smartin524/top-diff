@@ -1,5 +1,5 @@
 'use strict';
-// Jax (internal kind 'wm'): skills, extra per-tick logic and 3D model.
+// Jax (kind 'jax'): skills, extra per-tick logic and 3D model.
 
 function leapTargetInRange(h, t) {
   return (
@@ -29,7 +29,7 @@ function leapTargetAt(h, x, y) {
   return nearest;
 }
 
-function castWM(h, i, ang, rk, tx, ty, lockedTarget) {
+function castJax(h, i, ang, rk, tx, ty, lockedTarget) {
   if (i === 0) {
     const t = lockedTarget === undefined ? leapTargetAt(h, tx, ty) : lockedTarget;
     if (!leapTargetInRange(h, t)) {
@@ -155,7 +155,7 @@ function endCE(h) {
   h.ceN = 0;
 }
 
-function modelWM(team) {
+function modelJax(team) {
   const purple = hm(0x51446f),
     light = hm(0x78618d),
     dark = hm(0x282839),
@@ -219,7 +219,7 @@ function modelWM(team) {
 }
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
-function aiComboWm(me, foe, ctx) {
+function aiComboJax(me, foe, ctx) {
   const { d, ultOK, killable, sc, hpP, inAA, ready, NEW, justHit, cast } = ctx;
   // 武器大师：E 开反击 → W 蓄力 → Q 跳脸，圈里引爆
   if (d < 330 && (ultOK ?? (killable || sc > 0.3 || hpP < 0.5))) {

@@ -26,7 +26,7 @@ function sellItem(h, id) {
 
 function heroShoppingList(h) {
   return h.legacy || AIOFF.build
-    ? [h.kind === 'iron' ? 'dshield' : 'dblade', 'potion', 'boots', ...HERO_BUILD[h.kind], 'boots2']
+    ? [h.kind === 'mordekaiser' ? 'dshield' : 'dblade', 'potion', 'boots', ...HERO_BUILD[h.kind], 'boots2']
     : smartShoppingList(h);
 }
 
@@ -134,11 +134,13 @@ function aiShop(me) {
 function smartShoppingList(h) {
   const foe = enemyHero(h),
     core = HERO_BUILD[h.kind],
-    out = [h.kind === 'iron' ? 'dshield' : 'dblade', 'potion', 'boots'];
-  const heals = ['blade', 'rage', 'tryn', 'iron', 'sett', 'duel', 'bleed'].includes(foe.kind),
-    ap = foe.kind === 'iron',
-    crit = foe.kind === 'tryn';
-  if (heals && h.kind !== 'iron') {
+    out = [h.kind === 'mordekaiser' ? 'dshield' : 'dblade', 'potion', 'boots'];
+  const heals = ['aatrox', 'renekton', 'tryndamere', 'mordekaiser', 'sett', 'fiora', 'darius'].includes(
+      foe.kind
+    ),
+    ap = foe.kind === 'mordekaiser',
+    crit = foe.kind === 'tryndamere';
+  if (heals && h.kind !== 'mordekaiser') {
     out.push('i3123');
   }
   out.push(core[0], ap ? 'i3111' : 'boots2', core[1], ap ? 'i3065' : crit ? 'i3143' : core[2]);

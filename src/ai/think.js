@@ -2,13 +2,13 @@
 // aiThink: the per-tick AI decision function (per-hero combos live here).
 
 const HERO_AI_COMBO = {
-  rage: aiComboRage,
-  bleed: aiComboBleed,
-  blade: aiComboBlade,
-  iron: aiComboIron,
-  wm: aiComboWm,
-  duel: aiComboDuel,
-  tryn: aiComboTryn,
+  renekton: aiComboRenekton,
+  darius: aiComboDarius,
+  aatrox: aiComboAatrox,
+  mordekaiser: aiComboMordekaiser,
+  jax: aiComboJax,
+  fiora: aiComboFiora,
+  tryndamere: aiComboTryndamere,
   garen: aiComboGaren,
   sett: aiComboSett
 };
@@ -200,27 +200,27 @@ function aiThink(me) {
   };
   // 撤退时用来保命的技能（a：往自家方向撤的点）
   const escapeSkills = a => {
-    if (me.kind === 'rage') {
+    if (me.kind === 'renekton') {
       if (d < 400) {
         cast(0);
       }
       castAt(2, a.x, a.y);
-    } else if (me.kind === 'blade') {
+    } else if (me.kind === 'aatrox') {
       castAt(2, a.x, a.y);
       if (d < 700) {
         cast(1, 0.15);
       }
-    } else if (me.kind === 'iron') {
+    } else if (me.kind === 'mordekaiser') {
       if (me.w2 <= 0 && me.pot > 0) {
         cast(1);
       } else if (me.w2 > 0 && me.shieldT < 0.7) {
         cast(1);
       }
-    } else if (me.kind === 'wm') {
+    } else if (me.kind === 'jax') {
       if (d < 330) {
         cast(2);
       }
-    } else if (me.kind === 'tryn') {
+    } else if (me.kind === 'tryndamere') {
       if (hpP < 0.15 && d < 700) {
         cast(3);
       }
@@ -228,12 +228,12 @@ function aiThink(me) {
         cast(0);
       }
       castAt(2, a.x, a.y);
-    } else if (me.kind === 'duel') {
+    } else if (me.kind === 'fiora') {
       castAt(0, a.x, a.y);
       if (d < 400) {
         cast(1);
       }
-    } else if (me.kind === 'bleed') {
+    } else if (me.kind === 'darius') {
       const st = foe.bleed ? foe.bleed.s : 0;
       if (foe.hp < (R5([125, 250, 375], me.ranks[3]) + 0.75 * bAD(me)) * (1 + 0.2 * st)) {
         cast(3);
@@ -265,13 +265,13 @@ function aiThink(me) {
   const KEY = {
     garen: [0, 3],
     sett: [2, 1],
-    rage: [2, 1],
-    bleed: [2, 0],
-    blade: [0, 1],
-    iron: [2, 0],
-    wm: [0, 2],
-    duel: [0, 1],
-    tryn: [2, 3]
+    renekton: [2, 1],
+    darius: [2, 0],
+    aatrox: [0, 1],
+    mordekaiser: [2, 0],
+    jax: [0, 2],
+    fiora: [0, 1],
+    tryndamere: [2, 3]
   }[foe.kind] || [0, 2];
   const fKeyDown = KEY.every(i => foe.ranks[i] < 1 || foe.cds[i] > 2.5),
     fKeyUp = KEY.filter(i => foe.ranks[i] > 0 && foe.cds[i] <= 0.4).length;
@@ -285,7 +285,7 @@ function aiThink(me) {
     const z = aiZone(me);
     if (z) {
       z.d._ai = true;
-      if (me.kind === 'duel' && ready(1) && z.d.t < 0.6 && seen && d < 850 && G.diff > 0) {
+      if (me.kind === 'fiora' && ready(1) && z.d.t < 0.6 && seen && d < 850 && G.diff > 0) {
         castAt(1, foe.x, foe.y);
         return;
       }
@@ -294,7 +294,7 @@ function aiThink(me) {
         me.recall = 0;
         if (
           z.need > speedOf(me) * z.d.t + 10 &&
-          (me.kind === 'blade' || (me.kind === 'rage' && me.e2 <= 0))
+          (me.kind === 'aatrox' || (me.kind === 'renekton' && me.e2 <= 0))
         ) {
           castAt(2, p.x, p.y);
         }
@@ -398,7 +398,7 @@ function aiThink(me) {
   }
   const tApproach = inAAnow ? 0 : Math.max(0, d - (atkRange(me) + foe.r)) / Math.max(200, speedOf(me));
   let minionTax = minionDps * (tApproach + 2.5); // 打一波换血大概要挨的小兵伤害
-  if (NEW && !AIOFF.hero && me.kind === 'wm' && (me.ce > 0 || ready(2))) {
+  if (NEW && !AIOFF.hero && me.kind === 'jax' && (me.ce > 0 || ready(2))) {
     minionTax *= 0.5;
   } // 武器 E 闪避普攻，兵堆里反而好打
   // “别碰”状态：反击风暴转着、开着格挡、不灭、大护盾、盖伦 W 减伤 —— 不硬打，等状态过去
@@ -434,7 +434,7 @@ function aiThink(me) {
         i === 3
           ? me.kind === 'garen'
             ? garenR()
-            : me.kind === 'bleed'
+            : me.kind === 'darius'
               ? R5([125, 250, 375], me.ranks[3]) * (1 + 0.2 * (foe.bleed ? foe.bleed.s : 0))
               : 100 * arF
           : (45 + 35 * me.ranks[i] + AD(me) * 0.6) * arF;
@@ -460,7 +460,7 @@ function aiThink(me) {
   if (
     NEW &&
     !AIOFF.trynR &&
-    me.kind === 'tryn' &&
+    me.kind === 'tryndamere' &&
     seen &&
     foe.alive &&
     ready(3) &&
@@ -470,10 +470,10 @@ function aiThink(me) {
     // 蛮王：对面这一套能把我打死就提前开大（诺手闪现 R 这类斩杀要看对面能打出多少，不能等到血量很低才反应）
     const fSt = me.bleed ? me.bleed.s : 0,
       exec =
-        foe.kind === 'bleed' && (fready(3) || foe.ult > 0)
+        foe.kind === 'darius' && (fready(3) || foe.ult > 0)
           ? (R5([125, 250, 375], Math.max(1, foe.ranks[3])) + 0.75 * bAD(foe)) * (1 + 0.2 * fSt)
           : 0,
-      reach = foe.kind === 'bleed' ? d < 475 + foe.r + (foe.sums[0] <= 0 ? 400 : 0) : d < fThreat;
+      reach = foe.kind === 'darius' ? d < 475 + foe.r + (foe.sums[0] <= 0 ? 400 : 0) : d < fThreat;
     if (reach && (exec >= me.hp * 0.85 || (fb >= me.hp * 0.9 && d < fThreat + 100))) {
       cast(3);
     }
@@ -641,21 +641,21 @@ function aiThink(me) {
   const engaged =
     seen && d < 380 && foe.lastDash && G.t - foe.lastDash < 0.7 && G.t - foe.lastDash >= REACT - 0.1;
   if (engaged && !me.retreat) {
-    if (me.kind === 'wm' && me.ce <= 0) {
+    if (me.kind === 'jax' && me.ce <= 0) {
       cast(2);
-    } else if (me.kind === 'duel' && ready(1)) {
+    } else if (me.kind === 'fiora' && ready(1)) {
       cast(1, 0.05);
-    } else if (me.kind === 'rage' && ready(1) && d < atkRange(me) + foe.r + 40) {
+    } else if (me.kind === 'renekton' && ready(1) && d < atkRange(me) + foe.r + 40) {
       cast(1);
-    } else if (me.kind === 'iron' && me.w2 <= 0 && me.pot > me.maxHp * 0.08) {
+    } else if (me.kind === 'mordekaiser' && me.w2 <= 0 && me.pot > me.maxHp * 0.08) {
       cast(1);
-    } else if (me.kind === 'tryn' && hpP < 0.25) {
+    } else if (me.kind === 'tryndamere' && hpP < 0.25) {
       cast(3);
     } else if (me.kind === 'garen' && ready(1)) {
       cast(1);
     } else if (me.kind === 'sett' && ready(2) && me.lock <= 0 && d < 400 + foe.r) {
       settE();
-    } else if (me.kind === 'bleed' && ready(0) && me.qHold <= 0 && cast(0)) {
+    } else if (me.kind === 'darius' && ready(0) && me.qHold <= 0 && cast(0)) {
       me.spaceT = G.t + 0.75;
     }
     me.counterT = G.t + 1.5;
@@ -744,12 +744,12 @@ function aiThink(me) {
       sc += 0.15;
     } // 蹲草：对面看不到我，先手占便宜
     const midCombo =
-      (me.kind === 'blade' && me.qN > 0) ||
+      (me.kind === 'aatrox' && me.qN > 0) ||
       me.qHold > 0 ||
       me.lock > 0 ||
       me.ce > 0 ||
       me.fe > 0 ||
-      (me.kind === 'rage' && me.wBuff > 0) ||
+      (me.kind === 'renekton' && me.wBuff > 0) ||
       (me.kind === 'garen' && (me.ge > 0 || me.gq > 0)) ||
       (me.kind === 'sett' && me.sq > 0);
     if (midCombo) {
@@ -761,7 +761,7 @@ function aiThink(me) {
     else if (!ready(0) && !ready(1) && !ready(2)) {
       sc -= 0.25;
     } // 技能全在冷却就先拉开
-    if (me.kind === 'bleed' && foe.bleed && foe.bleed.s >= 3) {
+    if (me.kind === 'darius' && foe.bleed && foe.bleed.s >= 3) {
       sc += 0.2;
     }
     if (me.might > 0) {
@@ -813,10 +813,10 @@ function aiThink(me) {
         ) {
           sc += 0.15;
         } // 时不时 A 盖伦一下，打断被动回血
-        if (me.kind === 'tryn' && me.fury < 30 && !killable) {
+        if (me.kind === 'tryndamere' && me.fury < 30 && !killable) {
           sc -= 0.15;
         } // 蛮王先攒怒气再打
-        if (me.kind === 'iron' && me.dr > 1 && d < 520) {
+        if (me.kind === 'mordekaiser' && me.dr > 1 && d < 520) {
           sc += 0.25;
         }
       }
@@ -864,7 +864,7 @@ function aiThink(me) {
     G.t - foe.lastHeroDmg < 1 &&
     ![0, 1, 2].some(i => me.ranks[i] > 0 && me.cds[i] < 1.2) &&
     fKeyUp >= 1 &&
-    !(me.kind === 'blade' && me.qN > 0) &&
+    !(me.kind === 'aatrox' && me.qN > 0) &&
     SHORT_TRADE.has(me.kind) &&
     !(me.qHold > 0) &&
     !(me.ce > 0)
@@ -898,11 +898,11 @@ function aiThink(me) {
   if (NEW && !AIOFF.trade && !fight && me.disT > G.t && me.disDashT !== me.disT && seen && d < 520) {
     me.disDashT = me.disT;
     const a = ptAt(sMe - fw * 520, myOff);
-    if (me.kind === 'tryn' && ready(2)) {
+    if (me.kind === 'tryndamere' && ready(2)) {
       castAt(2, a.x, a.y);
-    } else if (me.kind === 'duel' && ready(0)) {
+    } else if (me.kind === 'fiora' && ready(0)) {
       castAt(0, a.x, a.y);
-    } else if (me.kind === 'rage' && me.e2 > 0) {
+    } else if (me.kind === 'renekton' && me.e2 > 0) {
       castAt(2, a.x, a.y);
     }
   }
@@ -984,7 +984,7 @@ function aiThink(me) {
         };
         const st = foe.bleed ? foe.bleed.s : 0;
         if (
-          me.kind === 'bleed' &&
+          me.kind === 'darius' &&
           me.qHold > 0 &&
           me.qHold < 0.42 &&
           d > 455 + foe.r * 0.5 &&
@@ -994,7 +994,7 @@ function aiThink(me) {
           fl(345);
         } // 诺手闪 Q：蓄力快好时闪进去，让对面落在外圈
         else if (
-          me.kind === 'bleed' &&
+          me.kind === 'darius' &&
           ready(3) &&
           d > 475 + foe.r &&
           d < 840 &&
@@ -1028,7 +1028,7 @@ function aiThink(me) {
           }
         } // 闪 E 接 W
         else if (
-          me.kind === 'rage' &&
+          me.kind === 'renekton' &&
           ready(1) &&
           me.rage >= 50 &&
           killable &&
@@ -1044,7 +1044,7 @@ function aiThink(me) {
       }
     }
     if (
-      me.kind === 'duel' &&
+      me.kind === 'fiora' &&
       G.diff > 0 &&
       me.vit &&
       me.vit.t === foe &&
@@ -1084,7 +1084,7 @@ function aiThink(me) {
       me.lock <= 0 &&
       !me.dash &&
       fKeyUp &&
-      me.kind !== 'bleed'
+      me.kind !== 'darius'
     ) {
       // 普攻间隙横移：方向一次选定、持续 1~2 秒，只偶尔换边；靠近路边时优先往路中间走，别左一下右一下地抽
       if (!(me.sideT > G.t)) {
@@ -1107,7 +1107,7 @@ function aiThink(me) {
         q = clampPt(me.x + Math.cos(ag) * 90, me.y + Math.sin(ag) * 90);
       me.intent = { type: 'move', x: q.x, y: q.y };
     }
-    if (me.kind === 'bleed' && G.diff > 0 && me.spaceT > G.t && d < 290) {
+    if (me.kind === 'darius' && G.diff > 0 && me.spaceT > G.t && d < 290) {
       me.intent = {
         type: 'move',
         x: me.x + ((me.x - foe.x) / d) * 220,
@@ -1329,7 +1329,7 @@ function aiThink(me) {
         me.intent = { type: 'attack', target: pm[0] };
         if (use() && me.kind !== 'sett' && (!me.maxMp || me.mp > me.maxMp * 0.5)) {
           const near = pm.filter(
-            m => dist(m, me) < (me.kind === 'rage' ? 390 : me.kind === 'garen' ? 325 : 440)
+            m => dist(m, me) < (me.kind === 'renekton' ? 390 : me.kind === 'garen' ? 325 : 440)
           ).length;
           if (near >= 3) {
             castAt(me.kind === 'garen' ? 2 : 0, pm[0].x, pm[0].y);

@@ -305,7 +305,7 @@ function updVitals() {
   }
   let n = 0;
   for (const h of [G.player, G.ai]) {
-    const v = h.kind === 'duel' && h.alive && h.vit;
+    const v = h.kind === 'fiora' && h.alive && h.vit;
     if (!v || !v.t.alive || !(v.t.team === G.player.team || v.t.seen)) {
       continue;
     }
@@ -413,19 +413,19 @@ function drawOverlay() {
       for (let v = 100; v < e.maxHp; v += 100) {
         c.fillRect(x + (w * v) / e.maxHp, y, 1, v % 1000 === 0 ? 10 : 5);
       }
-      if (e.kind === 'rage') {
+      if (e.kind === 'renekton') {
         c.fillStyle = e.rage >= 50 ? '#ff8a3c' : '#a8663a';
         c.fillRect(x, y + 12, (w * e.rage) / 100, 4);
       } else if (e.maxMp) {
         c.fillStyle = '#4a8dff';
         c.fillRect(x, y + 12, (w * e.mp) / e.maxMp, 4);
-      } else if (e.kind === 'tryn') {
+      } else if (e.kind === 'tryndamere') {
         c.fillStyle = e.fury >= 50 ? '#ff6a3c' : '#a8483a';
         c.fillRect(x, y + 12, (w * e.fury) / 100, 4);
       } else if (e.kind === 'sett') {
         c.fillStyle = '#d7b76b';
         c.fillRect(x, y + 12, w * clamp(e.grit / (e.maxHp * 0.5), 0, 1), 4);
-      } else if (e.kind === 'blade') {
+      } else if (e.kind === 'aatrox') {
         const cd = 24 - (12 * (e.lvl - 1)) / 17;
         c.fillStyle = e.pasT <= 0 ? '#ff3b3b' : '#7a2a2a';
         c.fillRect(x, y + 12, w * clamp(1 - e.pasT / cd, 0, 1), 4);
@@ -492,7 +492,7 @@ function drawOverlay() {
         c.fillStyle = '#ff5a4a';
         c.fillText('不灭 ' + e.ud.toFixed(1), s.x, y + 30);
       }
-      if (e.kind === 'wm') {
+      if (e.kind === 'jax') {
         c.font = 'bold 12px sans-serif';
         if (e.ce > 0) {
           c.fillStyle = '#cfe8ff';
@@ -508,7 +508,7 @@ function drawOverlay() {
           }
         }
       }
-      if (e.kind === 'duel') {
+      if (e.kind === 'fiora') {
         c.font = 'bold 12px sans-serif';
         if (e.parry > 0) {
           c.fillStyle = '#cfeeff';

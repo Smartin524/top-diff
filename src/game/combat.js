@@ -70,7 +70,7 @@ function heal(h, a) {
 }
 
 function gainRage(h, a) {
-  if (h.kind === 'rage') {
+  if (h.kind === 'renekton') {
     h.rage = clamp(h.rage + a, 0, 100);
   }
 }
@@ -192,7 +192,7 @@ function damage(src, tgt, amt, type, opt) {
     if (tgt.shredT > 0) {
       a *= 1 - tgt.shred;
     }
-    if (src.kind === 'bleed' && src.ranks[2] > 0) {
+    if (src.kind === 'darius' && src.ranks[2] > 0) {
       a *= 1 - R5([0.2, 0.25, 0.3, 0.35, 0.4], src.ranks[2]);
     }
     amt *= 100 / (100 + a);
@@ -201,14 +201,14 @@ function damage(src, tgt, amt, type, opt) {
       100 /
       (100 +
         (tgt.mr || 0) *
-          (src.kind === 'iron' && src.ranks[2] > 0
+          (src.kind === 'mordekaiser' && src.ranks[2] > 0
             ? 1 - R5([0.05, 0.075, 0.1, 0.125, 0.15], src.ranks[2])
             : 1));
   }
-  if (src.kind === 'iron') {
+  if (src.kind === 'mordekaiser') {
     src.pot = Math.min(src.maxHp * 0.3, src.pot + amt * 0.45 * (tgt.type === 'hero' ? 1 : 0.25));
   }
-  if (tgt.kind === 'iron') {
+  if (tgt.kind === 'mordekaiser') {
     tgt.pot = Math.min(tgt.maxHp * 0.3, tgt.pot + amt * 0.075);
   }
   amt = equipmentIncoming(src, tgt, amt, type, opt);
@@ -217,7 +217,7 @@ function damage(src, tgt, amt, type, opt) {
     tgt.shield -= sh;
     amt -= sh;
   }
-  if (src.kind === 'blade' && tgt.type === 'hero' && src.ranks[2] > 0 && src.alive) {
+  if (src.kind === 'aatrox' && tgt.type === 'hero' && src.ranks[2] > 0 && src.alive) {
     heal0(src, amt * (0.16 + 0.00013 * src.maxHp) * amp(src));
   }
   // 黄条：只在没有黄条时才停顿 0.4 秒；持续伤害的小跳不重置停顿，黄条会一边挨打一边往下掉。大伤害再停顿一下
@@ -351,7 +351,7 @@ function kill(src, tgt) {
     src.gStacks = Math.min(30, src.gStacks + 0.2);
     recalc(src);
   }
-  if (src.kind === 'tryn') {
+  if (src.kind === 'tryndamere') {
     src.fury = Math.min(100, src.fury + 10);
   }
   tgt.alive = false;
@@ -462,7 +462,7 @@ function kill(src, tgt) {
       recalc(tgt);
     }
     if (credit) {
-      if (k.kind === 'blade' && k.we > 0) {
+      if (k.kind === 'aatrox' && k.we > 0) {
         k.we = Math.min(10, k.we + 5);
         k.weP = R5([0.6, 0.8, 1], k.ranks[3]);
       }
@@ -590,7 +590,7 @@ function castSkill(h, i, tx, ty, lockedTarget) {
 }
 
 function castSkill0(h, i, tx, ty, lockedTarget) {
-  const tf = h.kind === 'tryn';
+  const tf = h.kind === 'tryndamere';
   if (h.silence > 0 || h.stasis > 0) {
     return false;
   }
@@ -608,7 +608,7 @@ function castSkill0(h, i, tx, ty, lockedTarget) {
     !h.alive ||
     (h.stun > 0 && !(tf && i === 3)) ||
     (h.dash && !(tf && (i === 0 || i === 3))) ||
-    (h.lock > 0 && !(h.kind === 'blade' && i === 2) && !(tf && i === 3)) ||
+    (h.lock > 0 && !(h.kind === 'aatrox' && i === 2) && !(tf && i === 3)) ||
     h.cds[i] > 0 ||
     h.ranks[i] < 1
   ) {
@@ -620,7 +620,7 @@ function castSkill0(h, i, tx, ty, lockedTarget) {
   }
   const rk = h.ranks[i],
     ang = Math.atan2(ty - h.y, tx - h.x);
-  if (h.kind === 'bleed' && h.qHold > 0 && (i === 2 || i === 3)) {
+  if (h.kind === 'darius' && h.qHold > 0 && (i === 2 || i === 3)) {
     return false;
   }
   if (h.kind === 'sett') {
@@ -629,21 +629,21 @@ function castSkill0(h, i, tx, ty, lockedTarget) {
   if (h.kind === 'garen') {
     return castGaren(h, i, ang, rk);
   }
-  if (h.kind === 'blade') {
-    return castBlade(h, i, ang, rk, tx, ty);
+  if (h.kind === 'aatrox') {
+    return castAatrox(h, i, ang, rk, tx, ty);
   }
-  if (h.kind === 'iron') {
-    return castIron(h, i, ang, rk);
+  if (h.kind === 'mordekaiser') {
+    return castMordekaiser(h, i, ang, rk);
   }
-  if (h.kind === 'tryn') {
-    const ok = castTryn(h, i, ang, rk, tx, ty);
+  if (h.kind === 'tryndamere') {
+    const ok = castTryndamere(h, i, ang, rk, tx, ty);
     if (ok) {
       h.recall = 0;
     }
     return ok;
   }
-  if (h.kind === 'wm' || h.kind === 'duel') {
-    const ok = (h.kind === 'wm' ? castWM : castDuel)(h, i, ang, rk, tx, ty, lockedTarget);
+  if (h.kind === 'jax' || h.kind === 'fiora') {
+    const ok = (h.kind === 'jax' ? castJax : castFiora)(h, i, ang, rk, tx, ty, lockedTarget);
     if (ok) {
       h.mp -= cost;
       h.recall = 0;
@@ -652,7 +652,7 @@ function castSkill0(h, i, tx, ty, lockedTarget) {
   }
   const units = foes(h.team).filter(e => e.type !== 'tower');
   // Renekton / Darius: true or false ends the cast; undefined falls through to pay the cost.
-  const done = h.kind === 'rage' ? castRage(h, i, ang, rk, units) : castBleed(h, i, ang, rk, units);
+  const done = h.kind === 'renekton' ? castRenekton(h, i, ang, rk, units) : castDarius(h, i, ang, rk, units);
   if (done !== undefined) {
     return done;
   }
@@ -684,9 +684,9 @@ function rectHit(h, e, ang, len, w) {
 }
 
 function champHit(h, sweet) {
-  if (h.kind === 'blade') {
+  if (h.kind === 'aatrox') {
     h.pasT -= sweet ? 4 : 2;
-  } else if (h.kind === 'iron') {
+  } else if (h.kind === 'mordekaiser') {
     if (h.dr > 0) {
       h.dr = 5;
     } else {

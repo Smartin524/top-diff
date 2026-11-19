@@ -95,7 +95,7 @@ function syncEnt(e, dt) {
     u.aR.a.rotation.z = 1.7 * E;
     u.aL.f.rotation.z = 0.2;
     u.aR.f.rotation.z = 0.2;
-    if (e.kind === 'wm') {
+    if (e.kind === 'jax') {
       u.body.rotation.z = -1.4 * E;
       u.body.position.x = -32 * E;
       u.aL.a.rotation.z = 0.8 * E;
@@ -103,7 +103,7 @@ function syncEnt(e, dt) {
       u.legL.userData.k.rotation.z = -1.1 * E;
       u.legR.userData.k.rotation.z = -0.75 * E;
     }
-    if (e.kind === 'rage') {
+    if (e.kind === 'renekton') {
       u.body.rotation.z = 1.25 * E;
       u.body.position.y = -24 * E;
       u.aL.a.rotation.z = 1.3 * E;
@@ -283,7 +283,7 @@ function syncEnt(e, dt) {
       idle = 1 - wb,
       br = Math.sin(G.t * 2.3 + e.team);
     let c = atkC(e),
-      right = !!u.wp || e.kind !== 'rage' || ((e.alt ? 1 : 0) + (e._seg || 0)) % 2 === 0;
+      right = !!u.wp || e.kind !== 'renekton' || ((e.alt ? 1 : 0) + (e._seg || 0)) % 2 === 0;
     if (u.cape) {
       u.cape.forEach((sg, i) => {
         sg.rotation.z = K(
@@ -309,7 +309,7 @@ function syncEnt(e, dt) {
       eR = 0.3,
       nod = 0,
       spinW = false;
-    if (e.kind === 'rage') {
+    if (e.kind === 'renekton') {
       rL = 0.8;
       rR = 0.8;
       sL = 0.6;
@@ -350,7 +350,7 @@ function syncEnt(e, dt) {
         eL = 0.3 + 0.3 * Math.max(0, -c);
       }
     }
-    if (c && e.kind === 'tryn' && e.critA) {
+    if (c && e.kind === 'tryndamere' && e.critA) {
       rR = mix(c, 0.7, 2.8, 0.45);
       rL = mix(c, 0.7, 2.7, 0.5);
       sR = mix(c, -0.25, -0.35, -0.2);
@@ -361,7 +361,7 @@ function syncEnt(e, dt) {
       wz = mix(c, 0, 2.3, -1);
       twist = mix(c, 0, 0.15, -0.1);
     }
-    if (c && e.kind === 'tryn' && e.critA) {
+    if (c && e.kind === 'tryndamere' && e.critA) {
       fwd = mix(c, 0, -18, 46);
       crouch = mix(c, 0, 4, -24);
       lean += mix(c, 0, -0.28, 0.38);
@@ -387,7 +387,7 @@ function syncEnt(e, dt) {
       crouch = -10;
       spinW = true;
     }
-    if (e.kind === 'tryn' && e.dash && an && an.k === 'spin') {
+    if (e.kind === 'tryndamere' && e.dash && an && an.k === 'spin') {
       u.trT = (u.trT || 0) - dt;
       if (u.trT <= 0) {
         u.trT = 0.05;
@@ -444,7 +444,7 @@ function syncEnt(e, dt) {
       ({ rL, rR, sL, sR, eL, eR, wy, wz, twist, fwd, crouch, st, nod } = p);
       lean = p.lean + (e.moving ? 0.1 : 0);
       yaw = -e.face;
-      spinW = e.kind === 'wm' && e.ce > 0;
+      spinW = e.kind === 'jax' && e.ce > 0;
     }
     // 非周期部分统一平滑：姿势之间不再瞬间跳变
     const fast = motion?.active ? 40 : c || e.dash || (an && an.k === 'windQ') ? 28 : 14;
@@ -485,7 +485,7 @@ function syncEnt(e, dt) {
     u.legL.rotation.x = 0.04 + 0.07 * st;
     u.legR.rotation.x = -0.04 - 0.07 * st;
     // 手臂：走路时和腿反向摆，肘部随摆动弯曲；持武器的手摆得少
-    const armW = motion?.active ? 0 : e.kind === 'rage' ? 0.4 : 0.28;
+    const armW = motion?.active ? 0 : e.kind === 'renekton' ? 0.4 : 0.28;
     const freeArmWalk = motion?.active ? 0 : wb;
     u.aL.a.rotation.z = rL - sn * 0.5 * freeArmWalk + br * 0.03 * idle;
     u.aR.a.rotation.z = rR + sn * armW * wb + br * 0.03 * idle;
@@ -495,7 +495,7 @@ function syncEnt(e, dt) {
     u.aR.f.rotation.z = eR + 0.3 * freeArmWalk * Math.max(0, -sn);
     u.aL.a.rotation.x = 0.1 + 0.06 * wb + 0.15 * flinch;
     u.aR.a.rotation.x = -0.1 - 0.06 * wb - 0.15 * flinch;
-    if (e.kind === 'tryn' && motion && !motion.active) {
+    if (e.kind === 'tryndamere' && motion && !motion.active) {
       u.aR.a.rotation.z = -0.28 + sn * 0.07 * wb;
       u.aR.f.rotation.z = 0.12;
     }
@@ -722,17 +722,17 @@ function heroInd(e, m, u) {
   const emp =
     e.kind === 'garen' && e.gq > 0
       ? 0xffe9a1
-      : e.kind === 'rage' && e.wBuff > 0
+      : e.kind === 'renekton' && e.wBuff > 0
         ? e.wEmp
           ? 0xff8a3c
           : 0xffffff
-        : e.kind === 'bleed' && e.wBuff > 0
+        : e.kind === 'darius' && e.wBuff > 0
           ? 0xff5a2e
-          : e.kind === 'wm' && e.jw > 0
+          : e.kind === 'jax' && e.jw > 0
             ? 0xffbd54
-            : e.kind === 'duel' && e.fe > 0
+            : e.kind === 'fiora' && e.fe > 0
               ? 0xffe37a
-              : e.kind === 'blade' && e.pasT <= 0
+              : e.kind === 'aatrox' && e.pasT <= 0
                 ? 0xff3b3b
                 : 0;
   o = ind(m, u, 'emp', e.alive && !!emp, o => {

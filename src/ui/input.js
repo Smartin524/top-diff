@@ -40,7 +40,7 @@ function pointerTarget() {
   return nearest;
 }
 
-const enemyTargetUltimates = new Set(['bleed', 'sett', 'iron', 'garen', 'duel']);
+const enemyTargetUltimates = new Set(['darius', 'sett', 'mordekaiser', 'garen', 'fiora']);
 function requestPlayerSkill(i, x, y) {
   if (!playing()) {
     return;
@@ -56,7 +56,7 @@ function requestPlayerSkill(i, x, y) {
     return;
   }
   let target;
-  if (h.kind === 'wm' && i === 0) {
+  if (h.kind === 'jax' && i === 0) {
     target = leapTargetAt(h, x, y);
   }
   if (i === 3 && enemyTargetUltimates.has(h.kind)) {
