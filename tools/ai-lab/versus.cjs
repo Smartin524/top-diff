@@ -6,7 +6,7 @@ const A = JSON.parse(process.argv[2] || '{}'), B = JSON.parse(process.argv[3] ||
 const jobs = []; let id = 0;
 while (jobs.length < N) for (let i = 0; i < 81 && jobs.length < N; i++) {
   const a = HEROES[i % 9], b = HEROES[Math.floor(i / 9)], mode = ['std', 'std', 'lv6', 'std', 'zone', 'std'][(i + Math.floor(jobs.length / 162)) % 6];
-  const seed = (424242 + id * 7919) >>> 0, cap = mode === 'zone' ? 1300 : 900;
+  const seed = (424242 + id * 7919) >>> 0, cap = mode === 'zone' ? 700 : 900;
   jobs.push({id: id++, a, b, mode, seed, cap, tune0: A, tune1: B, cand: 0}, {id: id++, a, b, mode, seed, cap, tune0: B, tune1: A, cand: 1});
 }
 const t0 = Date.now();

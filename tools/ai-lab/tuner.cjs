@@ -44,7 +44,7 @@ function makeJobs(base, cand, total, seed0) {
   const jobs = []; let id = 0;
   while (jobs.length < total) for (let i = 0; i < 81 && jobs.length < total; i++) {
     const a = HEROES[i % 9], b = HEROES[Math.floor(i / 9)], k = Math.floor(jobs.length / 162), mode = ['std', 'std', 'lv6', 'std', 'zone', 'std'][(i + k) % 6];
-    const seed = (seed0 + id * 7919) >>> 0, cap = mode === 'zone' ? 1300 : 900;
+    const seed = (seed0 + id * 7919) >>> 0, cap = mode === 'zone' ? 700 : 900;
     jobs.push({id: id++, a, b, mode, seed, cap, tune0: cand, tune1: base, cand: 0});
     jobs.push({id: id++, a, b, mode, seed, cap, tune0: base, tune1: cand, cand: 1});
   }

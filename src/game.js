@@ -100,9 +100,9 @@ function steer(h,x,y){
 const TPOS=[[981,4539],[4318,1105]],IPOS=[[1512,8281],[7943,1569]];
 const FS=[120,TOTAL-120],FOUNT=FS.map(s=>ptAt(s,0)),SPS=[650,TOTAL-650];
 const MIDS=(locate(981,4539).s+locate(4318,1105).s)/2,BUSH=[MIDS-950,MIDS,MIDS+950];
-/* 缩圈模式：10:00 以两座外塔正中（兵线拐角）为圆心亮起黄色光圈，之后每 75 秒缩一圈：先倒数 45 秒（地上标出下一圈），再用 30 秒收到下一圈。
+/* 缩圈模式：双方 3 级、1000 金币出门，1:30 以两座外塔正中（兵线拐角）为圆心亮起黄色光圈，之后每 45 秒缩一圈：先倒数 25 秒（地上标出下一圈），再用 20 秒收到下一圈。
    圈外每秒掉最大生命值的一定比例（真实伤害，护盾挡不住），越往后越疼；泉水里不掉。死在圈外算对面拿下一血。 */
-const STORM={start:600,warn:30,hold:45,shrink:30,c:ptAt(MIDS,0),r:[6200,4400,3000,2000,1250,700,320],dps:[.03,.045,.06,.08,.1,.13,.16]};
+const STORM={start:90,warn:15,hold:25,shrink:20,c:ptAt(MIDS,0),r:[6200,4400,3000,2000,1250,700,320],dps:[.03,.045,.06,.08,.1,.13,.16]};
 function stormAt(t){if(t<STORM.start)return null;
  const T=t-STORM.start,cyc=STORM.hold+STORM.shrink,R=STORM.r,last=R.length-1,i=Math.floor(T/cyc);
  if(i>=last)return {r:R[last],next:R[last],phase:last,left:0,shrinking:false,dps:STORM.dps[last]};
@@ -110,7 +110,7 @@ function stormAt(t){if(t<STORM.start)return null;
  return {r:R[i]+(R[i+1]-R[i])*p,next:R[i+1],phase:i,left:sh?cyc-u:STORM.hold-u,shrinking:sh,dps:STORM.dps[i]}}
 const stormD=(x,y)=>Math.hypot(x-STORM.c.x,y-STORM.c.y);
 function stormTick(dt){
- if(G.t>=STORM.start-STORM.warn&&!G.stormWarned){G.stormWarned=true;say('30 秒后出现缩圈')}
+ if(G.t>=STORM.start-STORM.warn&&!G.stormWarned){G.stormWarned=true;say(STORM.warn+' 秒后出现缩圈')}
  const s=G.storm=stormAt(G.t);if(!s)return;
  const key=s.phase*2+(s.shrinking?1:0);
  if(G.stormKey!==key){say(G.stormKey===undefined?'缩圈出现，留在黄圈里':s.shrinking?'圈开始缩小':'下一圈已标出');G.stormKey=key;sfx('warn')}
@@ -464,7 +464,8 @@ function newGame(playerKind=pick, opponentKind=foePick, matchMode=mode){
  G.player=mkHero(playerKind,0,true);
  G.ai=mkHero(opponentKind,1,false);
  G.ents.push(G.towers[0],G.towers[1],G.inner[0],G.inner[1],G.player,G.ai);
- if(matchMode==='lv6')for(const h of [G.player,G.ai]){for(let l=1;l<=6;l++){h.lvl=l;h.sp=1;levelSkill(h,h.def.order[l-1])}h.sp=0;h.gold=1500;recalc(h);h.hp=h.maxHp;h.mp=h.maxMp}   // 六级模式：双方 6 级、技能已加好、带 1500 金币出门
+ const START={lv6:{lvl:6,gold:2000},zone:{lvl:3,gold:1000}}[matchMode];   // 六级：6 级、2000 金币；缩圈：3 级、1000 金币；技能均已加好
+ if(START)for(const h of [G.player,G.ai]){for(let l=1;l<=START.lvl;l++){h.lvl=l;h.sp=1;levelSkill(h,h.def.order[l-1])}h.sp=0;h.gold=START.gold;recalc(h);h.hp=h.maxHp;h.mp=h.maxMp}
 }
 const enemyHero=h=>h===G.player?G.ai:G.player;
 const SIGHT={hero:1350,minion:1100,tower:1350};
