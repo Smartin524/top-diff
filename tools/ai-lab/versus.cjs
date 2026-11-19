@@ -1,11 +1,13 @@
-// 两套 AI 参数对打：node tools/ai-lab/versus.cjs '{"spikeK":0}' '{}' [局数=324]
+// 两套 AI 参数对打：node tools/ai-lab/versus.cjs '{"spikeK":0}' '{}' [局数=324] [只跑含这些英雄的对局，如 jax,fiora]
 // 第一个参数是挑战者，第二个是对照（空对象 = 现役 AITUNE）。两边各执一次，同种子。
 const path = require('path'),
   runJobs = require('./pool.cjs');
 const HEROES = ['renekton', 'darius', 'aatrox', 'mordekaiser', 'jax', 'fiora', 'tryndamere', 'garen', 'sett'];
 const A = JSON.parse(process.argv[2] || '{}'),
   B = JSON.parse(process.argv[3] || '{}'),
-  N = +(process.argv[4] || 324);
+  N = +(process.argv[4] || 324),
+  ONLY = process.argv[5] ? process.argv[5].split(',') : null;
+if (ONLY && !ONLY.every(h => HEROES.includes(h))) throw Error('未知英雄：' + ONLY.join(','));
 const jobs = [];
 let id = 0;
 while (jobs.length < N)
@@ -13,6 +15,7 @@ while (jobs.length < N)
     const a = HEROES[i % 9],
       b = HEROES[Math.floor(i / 9)],
       mode = ['std', 'std', 'lv6', 'std', 'zone', 'std'][(i + Math.floor(jobs.length / 162)) % 6];
+    if (ONLY && !ONLY.includes(a) && !ONLY.includes(b)) continue;
     const seed = (424242 + id * 7919) >>> 0,
       cap = mode === 'zone' ? 1300 : 900;
     jobs.push(

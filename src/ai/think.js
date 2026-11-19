@@ -217,7 +217,7 @@ function aiThink(me) {
         cast(1);
       }
     } else if (me.kind === 'jax') {
-      if (d < 330) {
+      if (d < 330 && (!(NEW && TN(me, 'jaxE')) || jaxFoeHitsBack(me, foe, d))) {
         cast(2);
       }
     } else if (me.kind === 'tryndamere') {
@@ -490,6 +490,18 @@ function aiThink(me) {
   ).length;
   const laneSafe = (!foe.alive || !seen || d > 1600) && minsAtMyT === 0,
     noPot = me.potions < 1 && me.potT <= 0;
+  // 对面回城或阵亡 = 它下一轮满血、带着新装备回来。看到它读条结束（或阵亡）后，
+  // 我血量不满或有钱可花就跟着回家；只有一大波兵正压向我方塔（走了会少吃一波兵）才留下。
+  if (seen && foe.recall > 0) {
+    me.foeRecallEnd = G.t + foe.recall;
+  } else if (seen && foe.alive && me.foeRecallEnd > G.t) {
+    me.foeRecallEnd = 0; // 回城被打断
+  }
+  const foeReset =
+    NEW &&
+    TN(me, 'syncRecall') &&
+    (!foe.alive ||
+      (me.foeRecallEnd > 0 && G.t >= me.foeRecallEnd && G.t - me.foeRecallEnd < 30 && !(seen && d < 1500)));
   // 撤退分两档：'back' 只退到塔后、状态好了就回来；'recall' 才真的回城
   if (!me.retreat) {
     if (!killable && (hpP < 0.15 || (hpP < 0.25 && noPot))) {
@@ -497,6 +509,14 @@ function aiThink(me) {
     } else if (!killable && ((danger && hpP < 0.45) || (hpP < 0.4 && seen && d < 1000 && fP > hpP + 0.15))) {
       me.retreat = 'back';
       me.backT0 = G.t;
+    } else if (
+      foeReset &&
+      !atF &&
+      (hpP < 0.8 || aiSpend(me) >= 600) &&
+      minsAtMyT <= 1 &&
+      (AIOFF.wave || waveOK(me))
+    ) {
+      me.retreat = 'recall';
     } else if (
       !atF &&
       (laneSafe ||

@@ -221,6 +221,7 @@ function modelJax(team) {
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
 function aiComboJax(me, foe, ctx) {
   const { d, ultOK, killable, sc, hpP, inAA, ready, NEW, justHit, cast } = ctx;
+  const careful = NEW && TN(me, 'jaxE');
   // 武器大师：E 开反击 → W 蓄力 → Q 跳脸，圈里引爆
   if (d < 330 && (ultOK ?? (killable || sc > 0.3 || hpP < 0.5))) {
     cast(3);
@@ -235,17 +236,24 @@ function aiComboJax(me, foe, ctx) {
     }
   } // 武器先跳再开 E：评测显示变差，默认关闭
   else {
-    if (eng && ready(2) && me.ce <= 0) {
+    // careful E: open with E only when the all-in is clearly good; otherwise jump in and keep E
+    // for the moment the opponent fights back (it blocks their autos and stuns at the end).
+    const eFirst = !careful || killable || sc > 0.3;
+    if (eng && eFirst && ready(2) && me.ce <= 0) {
       cast(2);
     }
     if (eng && ready(1) && me.jw <= 0) {
       cast(1);
     }
-    if (eng && (me.ce > 0 || !ready(2)) && (me.jw > 0 || !ready(1))) {
+    if (eng && (me.ce > 0 || !ready(2) || !eFirst) && (me.jw > 0 || !ready(1))) {
       cast(0);
     }
   }
-  if (me.ce <= 0 && ready(2) && (d < 360 || (foe.wind > 0 && foe.windT === me))) {
+  if (
+    me.ce <= 0 &&
+    ready(2) &&
+    (careful ? jaxFoeHitsBack(me, foe, d) : d < 360 || (foe.wind > 0 && foe.windT === me))
+  ) {
     cast(2);
   } else if (
     me.ce > 0 &&
@@ -258,4 +266,18 @@ function aiComboJax(me, foe, ctx) {
   if (inAA && me.jw <= 0 && justHit) {
     cast(1);
   }
+}
+
+// Is the opponent about to hit Jax? Counter Strike (E) is worth casting only then: they are
+// mid-swing on him, or targeting him from close range with an empowered attack or an attack ready.
+function jaxFoeHitsBack(me, foe, d) {
+  if (d > 360) {
+    return false;
+  }
+  if (foe.wind > 0 && foe.windT === me) {
+    return true;
+  }
+  const onMe = foe.intent && foe.intent.type === 'attack' && foe.intent.target === me;
+  const empowered = foe.gq > 0 || foe.wBuff > 0 || foe.jw > 0 || foe.sq > 0;
+  return onMe && d < atkRange(foe) + me.r + foe.r + 60 && (empowered || foe.atkT <= 0.25);
 }
