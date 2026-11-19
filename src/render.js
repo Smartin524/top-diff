@@ -148,7 +148,13 @@ function modelBleed(team) {
  silhouette(w,[[179,-9],[199,-45],[239,-81],[289,-96],[310,-70],[296,-24],[262,7],[226,14],[205,38],[178,32]],14,steel);
  silhouette(w,[[239,-81],[289,-96],[310,-70],[296,-24],[262,7],[249,-2],[282,-31],[295,-69],[282,-81]],16,edge);
  silhouette(w,[[198,10],[223,11],[250,51],[221,43],[201,31]],12,edge);
- facet(w,red,214,10,-12,16,7,20);return g;
+ facet(w,red,214,10,-12,16,7,20);
+ // W (Crippling Strike): the axe head glows until the empowered hit lands.
+ const glowMat=new THREE.MeshBasicMaterial({color:0xff5a2e,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+ const glow=new THREE.Group();glow.position.set(250,0,-35);glow.scale.setScalar(1.14);glow.visible=false;w.add(glow);
+ silhouette(glow,[[179,-9],[199,-45],[239,-81],[289,-96],[310,-70],[296,-24],[262,7],[226,14],[205,38],[178,32]],24,glowMat,-250,0,35);
+ silhouette(glow,[[198,10],[223,11],[250,51],[221,43],[201,31]],22,glowMat,-250,0,35);
+ u.axeGlow={g:glow,m:glowMat};return g;
 }
 function modelBlade(team) {
  const red=hm(0x8a3139),muscle=hm(0xb24b48),dark=hm(0x292631),plate=hm(0x4b4651),edge=hm(0x91919c),glow=hm(0xff6555,0x9b1717);
@@ -307,7 +313,7 @@ function modelTower(e){const g=new THREE.Group(),u=g.userData,st=M(0x6b7684),dk=
  u.cry=P(geo('oct',()=>new THREE.OctahedronGeometry(52)),tc,0,440,0,g);u.cry.scale.y=1.5;
  u.range=P(geo('uring2',()=>flat(new THREE.RingGeometry(.985,1,96))),basic(0xff5d5d,.55),0,6,0,g);u.range.scale.set(e.range,1,e.range);u.range.visible=false;
  return g}
-const WSC={garen:.60,rage:.85,bleed:.6,blade:.78,iron:.7,wm:.62,duel:.7,tryn:.7};   // 武器缩放：长度控制在身高的 1~1.4 倍
+const WSC={garen:.60,rage:.6,bleed:.6,blade:.78,iron:.7,wm:.62,duel:.7,tryn:.7};   // 武器缩放：长度控制在身高的 1~1.4 倍
 const RIG={sett:[110,218],garen:[110,218],tryn:[112,214],rage:[110,212],bleed:[110,218],blade:[110,210],iron:[110,208],wm:[110,212],duel:[112,218]};
 const _hv=new THREE.Vector3();
 function handPos(u){const A=u.aR;A.s.updateMatrix();A.a.updateMatrix();A.f.updateMatrix();_hv.set(0,-A.h-A.handOffset,0).applyMatrix4(A.f.matrix).applyMatrix4(A.a.matrix).applyMatrix4(A.s.matrix);return _hv}
@@ -452,6 +458,13 @@ function spawnFx(o){let m,upd;const c=o.c||0xffffff;
  else if(o.k==='slash'){m=new THREE.Mesh(geo('arc',()=>flat(new THREE.RingGeometry(.7,1,16,1,-.9,1.8))),basic(c,.9));m.position.y=90;m.rotation.y=-o.ang;upd=p=>{const s=o.r*(.7+.6*p);m.scale.set(s,1,s);m.material.opacity=.9*(1-p)}}
  else if(o.k==='cone'){m=new THREE.Mesh(geo('cone'+o.half,()=>flat(new THREE.CircleGeometry(1,20,-o.half,o.half*2))),basic(c,.4));m.scale.set(o.r,1,o.r);m.rotation.y=-o.ang;upd=p=>{m.material.opacity=.4*(1-p)}}
  else if(o.k==='beam'){const dx=o.x2-o.x1,dy=o.y2-o.y1,L=Math.hypot(dx,dy)||1;m=new THREE.Mesh(geo('ubox',()=>new THREE.BoxGeometry(1,1,1)),basic(c,.85));m.scale.set(L,o.w||8,o.w||8);o.x=(o.x1+o.x2)/2;o.y=(o.y1+o.y2)/2;m.position.y=110;m.rotation.y=-Math.atan2(dy,dx);upd=p=>{m.material.opacity=.85*(1-p)}}
+ else if(o.k==='zone'){   // Exactly the telegraphed hit area: base flash plus a brighter sweet spot
+  m=new THREE.Group();m.rotation.y=-o.ang;const a=basic(c,.5),b=basic(0xffb08a,.75);a.blending=b.blending=THREE.AdditiveBlending;
+  if(o.shape==='rect'){P(flat(new THREE.PlaneGeometry(o.len,o.w)),a,o.len/2,0,0,m);P(flat(new THREE.PlaneGeometry(o.len-o.s0,o.w)),b,(o.len+o.s0)/2,1,0,m)}
+  else if(o.shape==='cone'){P(flat(new THREE.CircleGeometry(o.r,24,-o.half,o.half*2)),a,0,0,0,m);P(flat(new THREE.RingGeometry(o.s0,o.r,24,1,-o.half,o.half*2)),b,0,1,0,m)}
+  else{P(flat(new THREE.CircleGeometry(o.r,40)),a,o.ox,0,0,m);P(flat(new THREE.CircleGeometry(o.sr,28)),b,o.ox,1,0,m)}
+  m.position.y=10;upd=p=>{a.opacity=.5*(1-p);b.opacity=.75*(1-p*p)};
+  m.material={dispose(){a.dispose();b.dispose();m.traverse(q=>q.geometry&&q.geometry.dispose())}}}
  else if(o.k==='arc'){m=new THREE.Mesh(geo('arc2',()=>flat(new THREE.RingGeometry(.42,1,28,1,-1.05,2.1))),basic(c,.85));m.position.y=118;m.scale.set(o.r,1,o.r);upd=p=>{m.rotation.y=-(o.ang+o.dir*(-1.2+1.9*Math.min(1,p*1.6)));m.material.opacity=.85*(1-p*p)}}
  else if(o.k==='burst'){m=new THREE.Mesh(sph(40),basic(c,.8));m.position.y=110;upd=p=>{const s=(.6+3*p)*(o.sz||1);m.scale.set(s,s,s);m.material.opacity=.8*(1-p)}}
  else if(o.k==='pillar'){m=new THREE.Mesh(geo('pil',()=>new THREE.CylinderGeometry(90,90,600,20,1,true)),basic(c,.5));m.position.y=300;upd=p=>{m.scale.set(1-p*.5,1,1-p*.5);m.material.opacity=.5*(1-p)}}
@@ -674,6 +687,7 @@ function finishHeroMotion(e,u,m,motion,dt){
  m.position.y+=motion?.pose?.lift||0;
  applyLowPolyPose(e,u);
  posePlantedRecall(e,u,m);
+ if(u.axeGlow){const on=e.alive&&(e.wBuff>0||(e.swing>0&&e._motionAttack?.emp));u.axeGlow.g.visible=on;if(on)u.axeGlow.m.opacity=.45+.25*Math.sin(G.t*12)}
  if(u.tail)u.tail.rotation.y=Math.sin((u.ph||0)*.5)*.12+Math.sin(G.t*1.7)*.07;
  if(u.wings){const target=e.we>0||e.recall>0?1:0;u.wingOpen=(u.wingOpen||0)+(target-(u.wingOpen||0))*(1-Math.exp(-dt*7));u.wings.forEach((wing,i)=>{wing.scale.setScalar(.36+.64*u.wingOpen);wing.rotation.y=(i?1:-1)*(.1+u.wingOpen*1.05);wing.rotation.x=(i?1:-1)*(.1+Math.sin(G.t*3)*.05*u.wingOpen);});}
  updateWeaponTrail(e,u,m,!!motion?.active&&motion.trail!==false,dt);
@@ -706,6 +720,8 @@ function updateWeaponTrail(e,u,m,active,dt){
  T.mesh.geometry.setDrawRange(0,n);attr.needsUpdate=true;
 }
 
+// 幽冥领域里看不到领域外的小兵（和它们的弹道、血条）
+const realmHidden=e=>!!(G.realm&&G.player.realm&&!e.realm&&e.type==='minion');
 function syncEnt(e,dt){
  if(!e._m){e._m=makeModel(e);const u0=e._m.userData;u0.ent=e;
   if(e.type==='hero'){u0.flash=[];e._m.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material=o.material.clone();u0.flash.push({m:o.material,c:o.material.emissive.clone()})}})}}
@@ -725,7 +741,7 @@ function syncEnt(e,dt){
  if(u.tail)u.tail.rotation.y=.5*E;}
   return}
  if(e.type==='hero')u.dieT=undefined;
- const vis=(e.alive||(e.type==='minion'&&m.visible))&&(e.team===G.player.team||e.seen||!e.alive);m.visible=vis;if(!vis)return;
+ const vis=(e.alive||(e.type==='minion'&&m.visible))&&(e.team===G.player.team||e.seen||!e.alive)&&!realmHidden(e);m.visible=vis;if(!vis)return;
  if(e.type==='hero'){if(e.recall>0){if(!u.rc){u.rc=new THREE.Group();m.add(u.rc);P(GEO.uring,basic(0x4ab8ff,.95),0,7,0,u.rc).scale.set(125,1,125);
    u.rcB=P(geo('rcseg',()=>flat(new THREE.RingGeometry(.6,.74,48,1,0,4.4))),basic(0xbfeaff,.9),0,9,0,u.rc);u.rcB.scale.set(125,1,125);
    u.rcD=P(geo('disc',()=>flat(new THREE.CircleGeometry(1,40))),basic(0x4ab8ff,.25),0,6,0,u.rc);
@@ -841,6 +857,13 @@ function heroInd(e,m,u){const t=G.t,pulse=.5+.5*Math.sin(t*6);
  // 莫德凯撒被动黑暗升腾、雷克顿大招：375 码持续伤害光环
  let o=ind(m,u,'dr',e.alive&&e.dr>0,o=>auraRing(o,375,0x7dffb0));if(o){o.userData.spin.rotation.y=t*1.6;o.userData.ring.material.opacity=.6+.35*pulse;o.userData.disc.material.opacity=.08+.08*pulse}
  o=ind(m,u,'ult',e.alive&&e.ult>0,o=>auraRing(o,375,0xff8a3c));if(o){o.userData.spin.rotation.y=-t*2;o.userData.ring.material.opacity=.6+.35*pulse;o.userData.disc.material.opacity=.08+.08*pulse}
+ // 莫德凯撒大招：施法 0.5 秒里目标脚下一圈收拢的光圈，进入领域后两人脚下都有领域圈
+ const rc=G.delayed.find(d=>d.realmTarget===e&&d.t>0);
+ o=ind(m,u,'rcast',e.alive&&!!rc,o=>{auraRing(o,1,0x7dffb0);const g=P(GEO.uring,basic(0x7dffb0,1),0,12,0,o);o.userData.out=g});
+ if(o){const k=clamp(rc.t/rc.total,0,1),R=150+230*k;o.userData.ring.scale.set(R,1,R);o.userData.disc.scale.set(R,1,R);o.userData.spin.scale.set(R,1,R);o.userData.spin.rotation.y=-t*4;
+  o.userData.disc.material.opacity=.18+.2*(1-k);o.userData.out.scale.set(150,1,150);o.userData.out.material.opacity=.6+.4*pulse}
+ o=ind(m,u,'realm',e.alive&&!!G.realm&&!!e.realm,o=>{auraRing(o,190,0x7dffb0);const d2=P(geo('disc',()=>flat(new THREE.CircleGeometry(1,40))),basic(0x0c241c,.45),0,5,0,o);d2.scale.set(190,1,190)});
+ if(o){o.userData.spin.rotation.y=t*1.2;o.userData.ring.material.opacity=.7+.3*pulse;o.userData.disc.material.opacity=.12+.08*pulse}
  // 护盾（莫德凯撒 W）：半透明罩子
  o=ind(m,u,'sh',e.alive&&e.shield>0,o=>{const b=P(sph(1),basic(0xbfffe0,.18),0,150,0,o);b.scale.set(120,170,120);o.userData.b=b});if(o)o.userData.b.material.opacity=.12+.1*pulse;
  // 菲奥娜格挡：白色罩子 + 地面圈
@@ -852,7 +875,7 @@ function heroInd(e,m,u){const t=G.t,pulse=.5+.5*Math.sin(t*6);
  o=ind(m,u,'we',e.alive&&e.we>0,o=>{const g=P(GEO.uring,basic(0xff3b3b,.9),0,9,0,o);g.scale.set(130,1,130);const d=P(geo('disc',()=>flat(new THREE.CircleGeometry(1,40))),basic(0xff3b3b,.2),0,6,0,o);d.scale.set(130,1,130);o.userData.d=d});
  if(o)o.userData.d.material.opacity=.12+.12*pulse;
  // 强化普攻就绪：脚下小圈 + 武器方向一点光
- const emp=e.kind==='garen'&&e.gq>0?0xffe9a1:e.kind==='rage'&&e.wBuff>0?(e.wEmp?0xff8a3c:0xffffff):e.kind==='bleed'&&e.wBuff>0?0xcfd8e3:e.kind==='wm'&&e.jw>0?0xffbd54:e.kind==='duel'&&e.fe>0?0xffe37a:e.kind==='blade'&&e.pasT<=0?0xff3b3b:0;
+ const emp=e.kind==='garen'&&e.gq>0?0xffe9a1:e.kind==='rage'&&e.wBuff>0?(e.wEmp?0xff8a3c:0xffffff):e.kind==='bleed'&&e.wBuff>0?0xff5a2e:e.kind==='wm'&&e.jw>0?0xffbd54:e.kind==='duel'&&e.fe>0?0xffe37a:e.kind==='blade'&&e.pasT<=0?0xff3b3b:0;
  o=ind(m,u,'emp',e.alive&&!!emp,o=>{const g=P(GEO.uring,basic(0xffffff,.9),0,10,0,o);g.scale.set(95,1,95);o.userData.g=g;const s2=P(sph(14),basic(0xffffff,.8),70,150,40,o);o.userData.s=s2});
  if(o){const k=95+12*pulse;o.userData.g.scale.set(k,1,k);o.userData.g.material.color.setHex(emp);o.userData.s.material.color.setHex(emp);o.userData.s.visible=false}}
 function atkC(e){const E=t=>t*t*(3-2*t);
@@ -894,7 +917,7 @@ c.x=p.x;c.z=p.y+40}}
   if(u.ent&&u.ent.type==='minion'&&ch.visible&&!(u.die>=.9)){u.die=(u.die||0)+dt;const k=Math.min(1,u.die/.3);ch.rotation.z=-1.35*k*k;ch.position.y=u.die>.4?-(u.die-.4)*260:0;continue}
   dyn.remove(ch)}
  // 飞行物
- for(const pr of G.projs){if(!pr._m){pr._m=new THREE.Mesh(sph(pr.tower?26:pr.big?20:13),basic(pr.tower?0xfff2b0:TEAM_HEX[pr.src.team],1));pr._m.userData.proj=pr;dyn.add(pr._m)}pr._m.position.set(pr.x,pr.h,pr.y)}
+ for(const pr of G.projs){if(!pr._m){pr._m=new THREE.Mesh(sph(pr.tower?26:pr.big?20:13),basic(pr.tower?0xfff2b0:TEAM_HEX[pr.src.team],1));pr._m.userData.proj=pr;dyn.add(pr._m)}pr._m.position.set(pr.x,pr.h,pr.y);pr._m.visible=!(pr.src&&realmHidden(pr.src))&&!(pr.target&&realmHidden(pr.target))}
  for(let i=dyn.children.length-1;i>=0;i--){const ch=dyn.children[i];if(ch.userData.proj&&ch.userData.proj.dead)dyn.remove(ch)}
  // 蓄力预警圈
  for(const d of G.delayed){if(d.hide)continue;if(!d._m){d._m=new THREE.Group();const col=d.vivid?(d.team===p.team?0xffd45e:0xff4a3a):d.team===p.team?0x7fc4ff:0xff6e6e;
@@ -936,13 +959,13 @@ function obar(x,y,w,h,f,col,lag){octx.fillStyle='rgba(0,0,0,.75)';octx.fillRect(
 function drawOverlay(){
  const c=octx,p=G.player;c.setTransform(V.dpr,0,0,V.dpr,0,0);c.clearRect(0,0,V.w,V.h);c.textAlign='center';
  for(const e of G.ents){if(!e.alive)continue;if(e.team!==p.team&&!e.seen&&e.type!=='tower')continue;
-  if(e.type==='minion'){const s=proj(e.x,e.kind==='cannon'?150:160,e.y);obar(s.x-22,s.y,44,4,e.hp/e.maxHp,TEAM_COL[e.team],e.hpLag/e.maxHp);
+  if(e.type==='minion'){if(realmHidden(e))continue;const s=proj(e.x,e.kind==='cannon'?150:160,e.y);obar(s.x-22,s.y,44,4,e.hp/e.maxHp,TEAM_COL[e.team],e.hpLag/e.maxHp);
    if(V.lh&&e.team!==p.team&&p.alive){const hd=(AD(p)+(p.minionDmg||0))*100/(100+(e.armor||0)*(e.shredT>0?1-e.shred:1));
     if(e.hp<=hd){c.strokeStyle='#ffe37a';c.lineWidth=2.5;c.strokeRect(s.x-24.5,s.y-3.5,49,9);c.fillStyle='#ffe37a';c.beginPath();c.moveTo(s.x-7,s.y-15);c.lineTo(s.x+7,s.y-15);c.lineTo(s.x,s.y-7);c.fill()}
     else if(hd<e.maxHp){c.fillStyle='rgba(255,255,255,.9)';c.fillRect(s.x-22+44*hd/e.maxHp-.5,s.y-1,1.5,6)}}
    if(e.bleed){c.fillStyle='#e5383b';for(let i=0;i<e.bleed.s;i++)c.fillRect(s.x-14+i*6,s.y+7,4,4)}}
   else if(e.type==='tower'){const s=proj(e.x,560,e.y);obar(s.x-60,s.y,120,8,e.hp/e.maxHp,TEAM_COL[e.team],e.hpLag/e.maxHp);
-   if(e.target&&e.target.alive){const a=proj(e.x,440,e.y),b=proj(e.target.x,90,e.target.y);c.strokeStyle=e.target.type==='hero'?'rgba(255,60,60,.9)':'rgba(255,255,255,.2)';c.lineWidth=e.target.type==='hero'?2.5:1;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}}
+   if(e.target&&e.target.alive&&!realmHidden(e.target)){const a=proj(e.x,440,e.y),b=proj(e.target.x,90,e.target.y);c.strokeStyle=e.target.type==='hero'?'rgba(255,60,60,.9)':'rgba(255,255,255,.2)';c.lineWidth=e.target.type==='hero'?2.5:1;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}}
   else{const s=proj(e.x,e.ult>0?350:300,e.y),w=118,x=s.x-w/2,y=s.y-20;
    c.fillStyle='rgba(0,0,0,.8)';c.fillRect(x-22,y-2,w+24,19);
    if(e.hpLag>e.hp){c.fillStyle='#ffc93c';c.fillRect(x+w*clamp(e.hp/e.maxHp,0,1),y,w*clamp((e.hpLag-e.hp)/e.maxHp,0,1),10)}

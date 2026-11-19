@@ -803,8 +803,7 @@ function castBlade(h,i,ang,rk,tx,ty){const C=Math.cos(ang),S=Math.sin(ang);h.rec
     else{const dd=Math.hypot(e.x-h.x-C*200,e.y-h.y-S*200);hit=dd<300+e.r*.5;sweet=dd<170}
     if(!hit)continue;damageArea(h,e,base*(sweet?1.75:1)*(e.type==='minion'?.55:1),'phys');if(sweet&&e.alive){stun(e,.25,true);e.jump=.3;e.jumpD=.3}
     if(e.type==='hero'){hero=true;sw=sw||sweet}}
-   sfx(sw?'slam':'heavy',h.x,h.y);if(hero)champHit(h,sw);const fd=n===0?480:n===1?330:200;
-   fx('burst',{x:h.x+C*fd,y:h.y+S*fd,c:0xff3b3b,life:.3,sz:n===2?2.4:1.5});fx('arc',{x:h.x,y:h.y,ang,r:n===0?620:n===1?500:420,dir:n%2?-1:1,c:0xff6a5a,life:.25});h.swing=h.swingD=.3;h.swingN=1}},sh));
+   sfx(sw?'slam':'heavy',h.x,h.y);if(hero)champHit(h,sw);fx('zone',Object.assign({x:h.x,y:h.y,ang,c:0xff3b3b,life:.3},sh));h.swing=h.swingD=.3;h.swingN=1}},sh));
   if(n<2){h.qN=n+1;h.qWin=4;h.cds[0]=1.1}else{h.qN=0;h.qWin=0;h.cds[0]=Math.max(1,skillCd(h,0)-(G.t-h.qT0))}
   return true}
  if(i===1){h.lock=.25;h.wind=0;h.face=ang;h.cds[1]=skillCd(h,1);G.delayed.push({t:.25,total:.25,follow:h,x:h.x,y:h.y,ang,team:h.team,shape:'trap',len:825,w0:180,w:400,fn(){if(!h.alive||h.stun>0)return;let best=null,bd=1e9;for(const e of foes(h.team)){if(e.type==='tower')continue;const al=trapHit(h,e,ang,825,180,400);if(al>=0&&al<bd){bd=al;best=e}}
@@ -832,7 +831,7 @@ function castIron(h,i,ang,rk){const C=Math.cos(ang),S=Math.sin(ang);h.recall=0;
   h.cds[2]=skillCd(h,2);return true}
  const t=enemyHero(h);if(G.realm||!t.alive||!t.seen||dist(t,h)>650+t.r)return false;h.lock=.5;h.wind=0;h.face=Math.atan2(t.y-h.y,t.x-h.x);
  fx('beam',{x1:h.x,y1:h.y,x2:t.x,y2:t.y,c:0x7dffb0,life:.5,w:14});
- G.delayed.push({t:.5,total:.5,hide:true,fn(){if(!h.alive||!t.alive||G.realm)return;
+ G.delayed.push({t:.5,total:.5,hide:true,realmTarget:t,fn(){if(!h.alive||!t.alive||G.realm)return;
   sfx('realm',t.x,t.y);const st={ad:.1*t.ad,ar:.1*t.armor,mr:.1*t.mr,hp:.1*t.maxHp};h.st=st;t.st={ad:-st.ad,ar:-st.ar,mr:-st.mr,hp:-st.hp};recalc(h);recalc(t);h.realm=t.realm=true;G.realm={t:7,a:h,b:t};
   fx('pillar',{x:t.x,y:t.y,c:0x7dffb0,life:.6});fx('pillar',{x:h.x,y:h.y,c:0x7dffb0,life:.6})}});
  h.cds[3]=skillCd(h,3);return true}

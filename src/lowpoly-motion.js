@@ -104,6 +104,13 @@ function livePose(e, rig) {
         return { name: 'Spell4_Dash', phase: (elapsed - 0.18) / (cast.duration * 0.68 - 0.18) };
       return { name: 'Spell4_PowerBomb', phase: (elapsed / cast.duration - 0.68) / 0.32 };
     }
+    // Darius Q: the sampled clip is only the spin, so hold the cocked axe through the
+    // windup and play one full revolution around the real damage frame.
+    if (e.kind === 'bleed' && i === 0 && cast.hit > 0) {
+      const spinStart = cast.hit - 0.24, spinEnd = cast.hit + 0.12;
+      const phase = elapsed < spinStart ? 1 : elapsed < spinEnd ? 0.11 + (0.89 * (elapsed - spinStart)) / (spinEnd - spinStart) : 1;
+      return { name, phase };
+    }
     if (name) {
       let phase = elapsed / cast.duration;
       // Keep the strike inside the game's actual damage window despite shorter casts.
@@ -191,6 +198,16 @@ function swordTransition(pose, rig) {
 // Samples store eleven unit directions per frame, in actor space (+X forward).
 // Bone lengths, meshes, materials and weapon sockets belong to the local rig.
 const poseCache = new Map();
+// Idle loops whose source sway reads as jitter on these chunky bodies: play slower
+// (rate) and pull each joint part of the way toward its average direction (calm).
+const CLIP_TUNE = {'tryn/Idle1':{rate:.55,calm:.5}};
+const meanCache = new Map();
+function clipMean(key,bytes){
+  if(meanCache.has(key))return meanCache.get(key);
+  const n=bytes.length/33, out=Array.from({length:11},()=>new THREE.Vector3()), v=new THREE.Vector3();
+  for(let f=0;f<n;f++)for(let j=0;j<11;j++){const a=f*33+j*3;out[j].add(v.set(bytes[a]-128,bytes[a+1]-128,bytes[a+2]-128).normalize());}
+  out.forEach(q=>q.normalize());meanCache.set(key,out);return out;
+}
 const boneDown = new THREE.Vector3(0,-1,0);
 const bladeAxis = new THREE.Vector3(1,0,0);
 function samplePose(e,u) {
@@ -208,7 +225,8 @@ function samplePose(e,u) {
   if(!poseCache.has(cacheKey)) poseCache.set(cacheKey,Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
   const bytes=poseCache.get(cacheKey);
   if(rig.key!==key) {rig.start=G.t;rig.key=key;}
-  const phase=pose.phase??(((G.t-rig.start)%duration)/duration);
+  const tune=CLIP_TUNE[cacheKey], loop=duration/(tune?.rate||1);
+  const phase=pose.phase??(((G.t-rig.start)%loop)/loop);
   const frame=clamp(phase,0,1)*(bytes.length/33-1);
   const a=Math.floor(frame)*33, b=Math.min(a+33,bytes.length-33);
   const mix=frame-Math.floor(frame);
@@ -217,7 +235,9 @@ function samplePose(e,u) {
   for(let j=0;j<11;j++){
     const i=j*3,v=rig.sample;
     for(let k=0;k<3;k++) v.setComponent(k,bytes[a+i+k]+(bytes[b+i+k]-bytes[a+i+k])*mix-128);
-    rig.directions[j].lerp(v.normalize(),weight).normalize();
+    v.normalize();
+    if(tune?.calm)v.lerp(clipMean(cacheKey,bytes)[j],tune.calm).normalize();
+    rig.directions[j].lerp(v,weight).normalize();
   }
   return rig;
 }
@@ -259,6 +279,32 @@ function applyLowPolyPose(e,u){
   if(u.wp) fitLowPolyWeapon(e,u,rig);
 }
 const weaponDir=new THREE.Vector3(),gripCentre=new THREE.Vector3(),backGrip=new THREE.Vector3();
+const sheathQuat=new THREE.Quaternion(),drawnQuat=new THREE.Quaternion();
+const basisY=new THREE.Vector3(),basisZ=new THREE.Vector3(),basisM=new THREE.Matrix4();
+// Weapon +X along dir, weapon +Y as close to yHint as possible (fixes the roll around the shaft).
+function orientWeapon(q,dir,yHint){
+  basisY.copy(yHint).addScaledVector(dir,-yHint.dot(dir));
+  if(basisY.lengthSq()<1e-6)basisY.set(0,1,0).addScaledVector(dir,-dir.y);
+  basisY.normalize();basisZ.crossVectors(dir,basisY);
+  return q.setFromRotationMatrix(basisM.makeBasis(dir,basisY,basisZ));
+}
+// Darius's axe edge lies along weapon -Z. Lead swings with the edge (tip velocity in actor
+// space) and face it forward when the axe is still, so it is never held back-to-front.
+const edgeTarget=new THREE.Vector3(),edgeLocal=new THREE.Vector3();
+function orientAxeEdge(rig,wp){
+  const dir=rig.directions[10],dt=G.t-(rig.edgeT??G.t);
+  rig.prevDir||=dir.clone();rig.edge||=new THREE.Vector3(1,0,0);
+  if(dt>0){
+    edgeTarget.copy(dir).sub(rig.prevDir);
+    if(edgeTarget.length()/dt<3)edgeTarget.set(1,0,0);
+    edgeTarget.addScaledVector(dir,-edgeTarget.dot(dir));
+    if(edgeTarget.lengthSq()>1e-6)rig.edge.lerp(edgeTarget.normalize(),1-Math.exp(-18*dt)).normalize();
+  }
+  rig.prevDir.copy(dir);rig.edgeT=G.t;
+  // Edge is -Z, so +Y = dir x edge. Both vectors move into the torso frame used by the weapon.
+  edgeLocal.copy(rig.edge).applyQuaternion(torsoInverse);
+  orientWeapon(wp.quaternion,weaponDir,basisZ.crossVectors(weaponDir,edgeLocal).clone());
+}
 function fitLowPolyWeapon(e,u,rig){
   const name=rig.key,wp=u.wp;
   weaponDir.copy(rig.directions[10]).applyQuaternion(torsoInverse).normalize();
@@ -271,11 +317,14 @@ function fitLowPolyWeapon(e,u,rig){
     if(high||sheathed||drawing||stowing){
       const progress=clamp((G.t-(rig.swordChange??G.t))/.46,0,1);
       const drawn=high?1:sheathed?0:drawing?progress:1-progress;
-      backGrip.set(-43,192-u.W,29);
+      // Sheathed: hilt over the right shoulder, blade diagonal across the back, flat side out.
+      backGrip.set(-46,262-u.W,26);
       gripCentre.set(9,274-u.W,0);
       wp.position.copy(backGrip).lerp(gripCentre,drawn);
-      weaponDir.set(-.62,-.78,-.12).lerp(limbAxis.set(-.88,.42,.18),drawn).normalize();
-      wp.quaternion.setFromUnitVectors(bladeAxis,weaponDir);
+      weaponDir.set(-.06,-.86,-.5).normalize();
+      orientWeapon(sheathQuat,weaponDir,limbAxis.set(-1,0,0));
+      drawnQuat.setFromUnitVectors(bladeAxis,limbAxis.set(-.88,.42,.18).normalize());
+      wp.quaternion.copy(sheathQuat).slerp(drawnQuat,drawn);
       if(drawn>.30)solveWeaponHand(u.aR,wp,0,1);
       if(drawn>.70)solveWeaponHand(u.aL,wp,-37,-1);
       return;
@@ -284,7 +333,8 @@ function fitLowPolyWeapon(e,u,rig){
   if(e.kind==='garen'&&['Standing_Q','Run_Spell1','Spell1'].includes(name)) left=-48;
   if(e.kind==='wm'&&!(e.ce>0)){left=0;right=64;}
   if(['blade','iron','bleed'].includes(e.kind)&&e._motionCast&&G.t-e._motionCast.start<e._motionCast.duration)left=-36;
-  wp.quaternion.setFromUnitVectors(bladeAxis,weaponDir);
+  if(e.kind==='bleed')orientAxeEdge(rig,wp);
+  else wp.quaternion.setFromUnitVectors(bladeAxis,weaponDir);
   if(left===undefined)return;
   // Keep both hilt sockets reachable on the shorter, wider low-poly bodies.
   gripCentre.copy(wp.position);
