@@ -670,7 +670,7 @@ const PLANT_RECALL = {
   garen: { dir: [0.15, -1, 0.1] },
   aatrox: { dir: [0.15, -1, 0.15] },
   // the slam lands at 1.1 s; planting then keeps the mace head from sinking below the floor
-  mordekaiser: { start: 1.1, dir: [0.2, -1, 0.15] },
+  mordekaiser: { start: 1.1, dir: [0.2, -1, 0.15], at: [62, 22] },
   // channel pose would hold the blade level through his chest: stand it on its tip instead
   renekton: { start: 0.6, dir: [0.25, -1, 0.3] },
   // the rapier stays point-down in front through the channel wind-up
@@ -707,6 +707,7 @@ function posePlantedRecall(e, u, m) {
   const current = u.up.worldToLocal(tip.clone());
   u.wp.position.add(target.sub(current));
   u.wp.position.lerpVectors(held, u.wp.position, k);
+  keepWeaponAboveFloor(e, u); // the slide-in can dip the head below the floor for a few frames
   u.up.updateWorldMatrix(true, true);
   solveWeaponHand(u.aR, u.wp, (cfg.grip || 0) * k, 1);
   u.up.updateWorldMatrix(true, true);
