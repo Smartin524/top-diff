@@ -994,7 +994,7 @@ const HERO_BUILD = {
   renekton: ['i6631', 'i3153', 'i3071'],
   darius: ['i3078', 'i3153', 'i3742'],
   aatrox: ['i6610', 'i3153', 'i3071'],
-  mordekaiser: ['i6653', 'i4633', 'i3116'], // 兰德里第一件：9 级单挑兰德里对裂隙约 77% 胜率（tools/ai-lab/duel.cjs）
+  mordekaiser: ['i6653', 'i4633', 'i3116'], // 兰德里第一件：9 级单挑兰德里对裂隙 77% 胜率（tools/ai-lab/duel.cjs）
   jax: ['i3078', 'i3153', 'i3053'],
   fiora: ['i3074', 'i3153', 'i6333'],
   tryndamere: ['i3074', 'i3153', 'i3031'],
