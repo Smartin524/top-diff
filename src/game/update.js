@@ -498,6 +498,7 @@ function update(dt) {
     }
   }
   G.t += dt;
+  clogTick();
   if (G.mode === 'zone') {
     stormTick(dt);
   }

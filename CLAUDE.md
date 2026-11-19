@@ -37,6 +37,7 @@ src/
     equipment.js   装备效果      actions.js  召唤师技能、药、回城、买卖、普攻
     audio.js       程序合成音效  feedback.js  fx()/text()/say()/impact()：模拟层请求表现的唯一出口
     update.js      update(dt)：每帧推进整局
+    combatlog.js   战斗日志：玩家在暂停菜单/结算界面点"复制战斗日志"，贴给你看
   heroes/      每个英雄一个文件：技能（cast<Hero>）、额外逐帧逻辑、AI 连招（aiCombo<Hero>）、3D 模型（model<Hero>）
   ai/          config.js（AITUNE 等开关和参数）  lane.js（对线意图、优势判断）  rollout.js（预演搜索）
                shop.js  positioning.js  lasthit.js  think.js（aiThink：每 0.06 秒的决策入口）
@@ -95,3 +96,15 @@ tests/         node --test 单元测试
 ## 技能和动作的时间
 
 技能命中由 `G.delayed` 里的延迟事件结算（`{t, total, fn, ...}`，带 `shape` 的会画地面指示器）。动作层在 `render/motion.js` 的 `recordHeroCast` 里记录每个技能的 `duration` 和 `hit`（出手帧），`render/lowpoly-motion.js` 的 `livePose` 把动作采样的接触帧对齐到 `hit`。改了技能延迟，就要同步改这两个地方，否则动作和伤害会错开。
+
+## 战斗日志
+
+用户反馈问题时，常会贴一段"Top Diff 战斗日志"（`src/game/combatlog.js` 生成，只记录浏览器里的真实对局）。读法：
+
+- 第一行：构建时间和提交号（对应哪个版本的代码）、模式、双方英雄代号。
+- `时间 你/电脑 Q 技能名（距离｜双方血量%）`：放技能；同一技能 3 秒内再按记为"（再按）"。
+- `起–止 换血 你→电脑 N(物/魔/真) 电脑→你 N 兵→… 塔→…｜结束时 血量`：一次交手的伤害汇总（2.5 秒无英雄间伤害即结束）。
+- `电脑 意图 A→B`（对线意图：补刀/压制/击杀/稳住/推线）、`电脑 后撤 / 决定回城 / 回到线上`、`电脑 预演选择 开打/短换/梭哈/后撤/卡距离`：电脑的判断，对照 `src/ai/` 理解它为什么这么打。
+- `— m:ss` 每分钟快照，`结束：…` 结果。
+
+新增要记录的事件时：只读状态、不要改状态；`SIM` 为真（AI 预演）时不记录。

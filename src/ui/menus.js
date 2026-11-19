@@ -67,6 +67,8 @@ function bindInterface() {
   };
   $('pmRestart').onclick = replayMatch;
   $('pmMenu').onclick = returnToSelection;
+  $('copyLogBtn').onclick = () => copyCombatLog($('copyLogBtn'));
+  $('pmCopyLog').onclick = () => copyCombatLog($('pmCopyLog'));
   $('keys').onclick = () => $('keys').classList.add('hidden');
   $('keys').style.cursor = 'pointer';
   $('sndBtn').onclick = () => {
@@ -159,3 +161,37 @@ try {
   }
   V.lh = localStorage.getItem('lane_lh') !== '0';
 } catch (e) {}
+
+// Copy this match's combat log (src/game/combatlog.js) for a bug report. file:// pages may lack
+// the async clipboard API, so fall back to a selected textarea + execCommand, and finally to
+// showing the text selected for a manual Ctrl+C.
+function copyCombatLog(btn) {
+  const text = clogText(),
+    label = btn.textContent;
+  const done = ok => {
+    btn.textContent = ok ? '已复制 ✓' : '复制失败，已选中文本';
+    setTimeout(() => (btn.textContent = label), 1600);
+  };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;left:2%;top:10%;width:96%;height:70%;z-index:99;font:12px monospace';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {}
+    if (ok) {
+      ta.remove();
+    } else {
+      ta.onblur = () => ta.remove();
+    }
+    done(ok);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => done(true), fallback);
+  } else {
+    fallback();
+  }
+}

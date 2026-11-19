@@ -663,7 +663,7 @@ function solveWeaponHand(arm, weapon, socket, side) {
 //   start  seconds into recall when it starts sliding into place (0.4 s ease)
 //   dir    weapon direction in the hero's root space (+X forward, +Y up, +Z right)
 //   ground point along the weapon (+X from the grip) that touches the floor (default: the tip)
-//   at     root-space [x, z] of that floor point (default [38, 0], in front)
+//   at     root-space [x, z] of that floor point (default [80, 25]: in front, toward the weapon hand)
 //   grip   point along the weapon the right hand holds (default 0, the hilt)
 //   end    seconds into recall when it lifts back out (eases out over 0.4 s; default: never)
 const PLANT_RECALL = {
@@ -710,7 +710,7 @@ function posePlantedRecall(e, u, m) {
   plantQuat.setFromUnitVectors(plantAxis, plantDir);
   u.wp.quaternion.slerp(plantQuat, k);
   // Origin = floor point minus `ground` units along the weapon (weapon scale included).
-  const [ax, az] = cfg.at || [38, 0];
+  const [ax, az] = cfg.at || [80, 25];
   plantPoint.set(ax, 8, az).addScaledVector(rootDir, -ground * u.wp.scale.x);
   u.up.worldToLocal(m.localToWorld(plantPoint));
   u.wp.position.lerpVectors(held, plantPoint, k);

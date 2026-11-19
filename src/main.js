@@ -2,6 +2,7 @@
 
 function startMatch(playerKind, opponentKind, matchMode) {
   newGame(playerKind, opponentKind, matchMode);
+  clogStart();
   resetRender();
   buildHud();
   clearHeldInput();

@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('./', import.meta.url);
@@ -27,12 +28,25 @@ const css = readText('src/style.css').replace(
   () => 'data:font/woff2;base64,' + font
 );
 const licenses = ['vendor/three.LICENSE', 'vendor/zcool.LICENSE'].map(readText).join('\n');
+// Build stamp for combat logs: date + git commit (if available).
+let stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+try {
+  stamp +=
+    ' ' +
+    execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+} catch {}
 const html = readText('index.html')
   .replace('<link rel="stylesheet" href="src/style.css">', () => '<style>\n' + css + '\n</style>')
   .replace(
     /<script src="([^"]+)"><\/script>/g,
     (_, path) =>
-      `<script data-src="${path}">\n` + readText(path).replace(/<\/script/gi, '<\\/script') + '\n</script>'
+      `<script data-src="${path}">\n` +
+      readText(path)
+        .replace("'__BUILD__'", () => JSON.stringify(stamp))
+        .replace(/<\/script/gi, '<\\/script') +
+      '\n</script>'
   )
   .replace('</body>', () => '<!-- Bundled licenses\n' + licenses + '\n-->\n</body>');
 // Optional output path (tools/check builds a second copy); defaults to dist/.

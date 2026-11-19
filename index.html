@@ -22,7 +22,7 @@
     <div class="sp-sep"></div>
     <button id="keysBtn" class="sp-link">按键说明</button>
   </div>
-  <div id="pauseM" class="hidden"><div class="pm-box"><h3>已暂停</h3><button id="pmResume" class="go">继续</button><button id="pmRestart">重新开始</button><button id="pmMenu">返回选人</button><small>Esc 继续游戏</small></div></div>
+  <div id="pauseM" class="hidden"><div class="pm-box"><h3>已暂停</h3><button id="pmResume" class="go">继续</button><button id="pmRestart">重新开始</button><button id="pmMenu">返回选人</button><button id="pmCopyLog">复制战斗日志</button><small>Esc 继续游戏</small></div></div>
   <div id="keys" class="hidden">
     <kbd>右键</kbd> 移动 / 攻击（左键也可以）<br>
     <kbd>Q W E R</kbd> 技能，朝鼠标方向<br>
@@ -67,6 +67,7 @@
     <p class="sub" id="endStats"></p>
     <button class="go" id="againBtn">再来一局</button>
     <button id="changeHeroBtn">换英雄</button>
+    <button id="copyLogBtn">复制战斗日志</button>
   </div>
 </div>
 
@@ -92,6 +93,7 @@
 <script src="src/heroes/sett.js"></script>
 <script src="src/game/actions.js"></script>
 <script src="src/game/update.js"></script>
+<script src="src/game/combatlog.js"></script>
 <script src="src/ai/config.js"></script>
 <script src="src/ai/shop.js"></script>
 <script src="src/ai/rollout.js"></script>
