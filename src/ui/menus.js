@@ -37,6 +37,11 @@ function bindInterface() {
   });
   group('[data-foe]', b => (foePick = b.dataset.foe));
   group('[data-diff]', b => (diff = +b.dataset.diff));
+  $('hardBtn').onclick = () => {
+    hard = !hard;
+    $('hardBtn').classList.toggle('sel', hard);
+    $('hardBtn').setAttribute('aria-pressed', hard);
+  };
   group('[data-mode]', b => (mode = b.dataset.mode));
   $('startBtn').onclick = () => startMatch(pick, foePick, mode);
   $('againBtn').onclick = replayMatch;

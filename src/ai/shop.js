@@ -96,6 +96,7 @@ function aiSpend(me) {
 
 function aiShop(me) {
   const list = heroShoppingList(me);
+  hardModeGift(me, list);
   for (let n = 0; n < 12 && me.buildI < list.length; n++) {
     const id = list[me.buildI],
       why = canBuy(me, id);
@@ -192,4 +193,25 @@ function partialBuyPlan(me, items, gold, target) {
     return out;
   }
   return best(items.slice(), gold, base).buys;
+}
+
+// Hard mode: the AI's first legendary is free. Granted on its first trip back to the fountain
+// (recall or respawn), not in the opening shop, so it does not leave base at level 1 with one.
+// Components it already owns are folded in as usual; its gold is left untouched.
+function hardModeGift(me, list) {
+  if (!G.hard || me !== G.ai || me.hardGift || G.t < 20 || SIM) {
+    return;
+  }
+  const id = list.find(i => ITEMS[i]?.tier === 'legendary' && !me.items.includes(i));
+  if (!id) {
+    return;
+  }
+  const gold = me.gold;
+  me.gold = itemCost(me, id);
+  if (!canBuy(me, id)) {
+    buyItem(me, id);
+    me.hardGift = id;
+    say('困难模式：电脑免费获得 ' + ITEMS[id].name);
+  }
+  me.gold = gold;
 }

@@ -30,7 +30,7 @@ function clogStart() {
     a = G.ai;
   CLOG.on = true;
   CLOG.head = [
-    `【Top Diff 战斗日志】${CLOG_BUILD === '__BUILD__' ? '开发版' : CLOG_BUILD} 模式:${CLOG_MODE[G.mode] || G.mode} 你:${HEROES[p.kind].name}(${p.kind}) 电脑:${HEROES[a.kind].name}(${a.kind})`,
+    `【Top Diff 战斗日志】${CLOG_BUILD === '__BUILD__' ? '开发版' : CLOG_BUILD} 模式:${CLOG_MODE[G.mode] || G.mode}${G.hard ? '(困难)' : ''} 你:${HEROES[p.kind].name}(${p.kind}) 电脑:${HEROES[a.kind].name}(${a.kind})`,
     '格式：时间 事件｜血量为当前生命百分比；换血行汇总一次交手双方造成的伤害'
   ];
   CLOG.lines = [];

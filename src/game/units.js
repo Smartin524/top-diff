@@ -5,7 +5,8 @@ let G = null,
   pick = 'renekton',
   foePick = 'rand',
   diff = 1,
-  mode = 'std';
+  mode = 'std',
+  hard = false; // 困难模式：电脑第一件大装备免费（选人界面的开关）
 
 function mkUnit(o) {
   return Object.assign(
@@ -291,6 +292,7 @@ function newGame(playerKind = pick, opponentKind = foePick, matchMode = mode) {
     opponentKind = opponents[Math.floor(Math.random() * opponents.length)];
   }
   G = {
+    hard,
     t: 0,
     spawnQ: [],
     ents: [],

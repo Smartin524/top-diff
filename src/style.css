@@ -1245,6 +1245,14 @@ h2 {
   padding: 0 10px;
   border-radius: 3px;
 }
+.draft-options button.hard {
+  margin-left: 10px;
+}
+.draft-options button.hard.sel {
+  border-color: var(--red);
+  color: var(--red);
+  background: rgba(255, 93, 93, 0.12);
+}
 #pickOpponent {
   display: none;
 }
