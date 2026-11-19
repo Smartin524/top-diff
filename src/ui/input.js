@@ -183,6 +183,12 @@ function bindInput() {
     if (!G || G.over || !$('menu').classList.contains('hidden')) {
       return;
     }
+    if (e.key === 'Tab') {
+      // Hold Tab for the scoreboard (and keep the browser from moving focus).
+      e.preventDefault();
+      showTabBoard(true);
+      return;
+    }
     const k = e.key.toLowerCase(),
       p = G.player;
     if (k === 'escape' && G.paused) {
@@ -266,6 +272,10 @@ function bindInput() {
     }
   });
   window.addEventListener('keyup', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      showTabBoard(false);
+    }
     if (e.key === ' ') {
       V.space = false;
     }
@@ -273,6 +283,7 @@ function bindInput() {
       e.preventDefault();
     }
   });
+  window.addEventListener('blur', () => showTabBoard(false));
   window.addEventListener('resize', resize);
   bindInterface();
   // 第一次点击或按键时才能开声音（浏览器规定）

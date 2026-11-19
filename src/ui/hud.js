@@ -85,6 +85,7 @@ function setW(el, pct) {
 }
 
 function updHud() {
+  renderTabBoard();
   const p = G.player,
     d = p.def;
   $('plvl').textContent = p.lvl;
@@ -230,5 +231,54 @@ function updHud() {
       ' 级。';
     $('end').classList.remove('hidden');
     $('shop').classList.add('hidden');
+  }
+}
+
+// ---- Tab scoreboard: hold Tab to compare both champions (League habit) ----
+let tabShown = false,
+  tabHtml = '';
+function showTabBoard(on) {
+  tabShown = !!on && !!G && !G.over;
+  $('tabBoard').classList.toggle('hidden', !tabShown);
+  if (tabShown) {
+    renderTabBoard();
+  }
+}
+function tabRow(h, mine) {
+  const items = h.items.slice(0, 6);
+  let slots = '';
+  for (let i = 0; i < 6; i++) {
+    const id = items[i];
+    slots += id
+      ? `<span class="tb-slot" title="${ITEMS[id].name}">${ico(id)}</span>`
+      : '<span class="tb-slot"></span>';
+  }
+  slots +=
+    h.potions > 0 ? `<span class="tb-slot" title="生命药水">${ico('potion')}<u>${h.potions}</u></span>` : '';
+  // Summoner spells: your own show their cooldown; the opponent's are just icons, as in League.
+  const sum = (name, i) => {
+    const cd = mine && h.sums[i] > 0 ? `<em>${Math.ceil(h.sums[i])}</em>` : '';
+    return `<span class="tb-sum${mine && h.sums[i] > 0 ? ' cd' : ''}">${ico(name)}${cd}</span>`;
+  };
+  const dead = h.alive ? '' : `<b class="tb-dead">复活 ${Math.ceil(h.resp || 0)}</b>`;
+  return `<div class="tb-row ${mine ? 'me' : 'foe'}">
+    <span class="tb-port">${heroBadge(h.kind)}<i>${h.lvl}</i></span>
+    <span class="tb-name"><b>${HEROES[h.kind].name}</b><small>${mine ? '你' : '电脑'} · ${HERO_META[h.kind].title}</small>${dead}</span>
+    <span class="tb-sums">${sum('flash', 0)}${sum('ignite', 1)}</span>
+    <span class="tb-kda">${h.kills} / ${h.deaths}</span>
+    <span class="tb-cs">${h.cs}</span>
+    <span class="tb-items">${slots}</span>
+  </div>`;
+}
+function renderTabBoard() {
+  if (!tabShown || !G) {
+    return;
+  }
+  const m = Math.floor(G.t / 60),
+    s = Math.floor(G.t % 60);
+  const html = `<div class="tb-head"><span>${m}:${s < 10 ? '0' : ''}${s}</span><span>击杀 / 死亡</span><span>补刀</span><span>装备</span></div>${tabRow(G.player, true)}${tabRow(G.ai, false)}`;
+  if (html !== tabHtml) {
+    tabHtml = html;
+    $('tabBoard').innerHTML = html;
   }
 }
