@@ -308,11 +308,18 @@ function tryBuy(id) {
     sfx('buy');
     V.shopMsg = '已购买 ' + ITEMS[id].name;
   } else if (why === '金币不足') {
-    const c = aiPick(p, p.items, p.gold, id);
-    if (c && c !== id && !canBuy(p, c)) {
+    // Not enough for the whole item: buy the most valuable set of its parts that the gold covers.
+    const bought = [];
+    for (const c of partialBuyPlan(p, p.items, p.gold, id)) {
+      if (canBuy(p, c)) {
+        break;
+      }
       buyItem(p, c);
+      bought.push(ITEMS[c].name);
+    }
+    if (bought.length) {
       sfx('buy');
-      V.shopMsg = '已购买 ' + ITEMS[c].name + '，还差 ' + itemCost(p, id) + ' 合成' + ITEMS[id].name;
+      V.shopMsg = '已购买 ' + bought.join('、') + '，还差 ' + itemCost(p, id) + ' 合成' + ITEMS[id].name;
     } else {
       V.shopMsg = ITEMS[id].name + '：金币不足，也买不起任何散件';
       sfx('no');

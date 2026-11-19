@@ -146,3 +146,50 @@ function smartShoppingList(h) {
   out.push(core[0], ap ? 'i3111' : 'boots2', core[1], ap ? 'i3065' : crit ? 'i3143' : core[2]);
   return out;
 }
+
+// The set of components (toward `target`) that spends the most gold right now — e.g. 1300 gold
+// on a 3000-gold item buys every part 1300 can cover, not just one. Each step must actually
+// lower the remaining cost of `target` and keep a free slot. Recipe trees are tiny, so this
+// searches every order exhaustively (memoised). Returns the ids to buy, in buying order.
+function partialBuyPlan(me, items, gold, target) {
+  const base = itemPlan({ items }, target).cost,
+    slotsOk = it => it.length + (me.potions > 0 ? 1 : 0) <= 6;
+  const parts = [];
+  (function walk(id) {
+    for (const c of ITEMS[id]?.from || []) {
+      if (!parts.includes(c)) {
+        parts.push(c);
+        walk(c);
+      }
+    }
+  })(target);
+  const memo = new Map();
+  function best(items, gold, left) {
+    const key = items.join(',') + '|' + gold;
+    if (memo.has(key)) {
+      return memo.get(key);
+    }
+    let out = { spent: 0, buys: [], slots: items.length };
+    for (const c of parts) {
+      const cost = itemPlan({ items }, c).cost;
+      if (cost > gold || cost <= 0) {
+        continue;
+      }
+      const after = itemsAfter(items, c),
+        rest = itemPlan({ items: after }, target).cost;
+      if (!slotsOk(after) || rest !== left - cost) {
+        continue;
+      }
+      const sub = best(after, gold - cost, rest),
+        spent = cost + sub.spent,
+        slots = sub.slots ?? after.length;
+      // Most gold spent; on a tie, the fewest inventory slots used (bigger parts).
+      if (spent > out.spent || (spent === out.spent && spent > 0 && slots < out.slots)) {
+        out = { spent, buys: [c, ...sub.buys], slots };
+      }
+    }
+    memo.set(key, out);
+    return out;
+  }
+  return best(items.slice(), gold, base).buys;
+}
