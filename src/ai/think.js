@@ -13,6 +13,50 @@ const HERO_AI_COMBO = {
   sett: aiComboSett
 };
 
+// Human reaction time: the AI sees a human player's position and velocity REACT seconds late,
+// so it cannot mirror every step instantly. Casts, HP and cooldowns are seen at once. Only for a
+// real player (AI-vs-AI tools and SIM rollouts are unaffected); positions are swapped in for the
+// duration of the think and always restored.
+const PERCEIVE = { hist: [] };
+function recordPlayerTrack() {
+  const p = G.player;
+  if (SIM || !p?.isPlayer) {
+    return;
+  }
+  const h = PERCEIVE.hist;
+  if (h.length && h[h.length - 1].t > G.t) {
+    h.length = 0; // new match
+  }
+  h.push({ t: G.t, x: p.x, y: p.y, vx: p.vx || 0, vy: p.vy || 0 });
+  while (h.length > 2 && h[1].t <= G.t - 1) {
+    h.shift();
+  }
+}
+function aiThinkPerceiving(me) {
+  const foe = enemyHero(me),
+    hist = PERCEIVE.hist;
+  if (SIM || !foe.isPlayer || !foe.alive || !hist.length) {
+    return aiThink(me);
+  }
+  let seen = hist[0];
+  for (const s of hist) {
+    if (s.t <= G.t - REACT) {
+      seen = s;
+    }
+  }
+  // A teleport (recall, respawn, flash) is not smoothed over: it is seen as it happens.
+  if (Math.hypot(seen.x - foe.x, seen.y - foe.y) > 450) {
+    return aiThink(me);
+  }
+  const real = { x: foe.x, y: foe.y, vx: foe.vx, vy: foe.vy };
+  Object.assign(foe, { x: seen.x, y: seen.y, vx: seen.vx, vy: seen.vy });
+  try {
+    return aiThink(me);
+  } finally {
+    Object.assign(foe, real);
+  }
+}
+
 function aiThink(me) {
   const NEW = !me.legacy;
   const foe = enemyHero(me),

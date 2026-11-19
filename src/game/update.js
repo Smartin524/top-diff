@@ -22,7 +22,7 @@ function updHero(h, dt) {
   if (!h.alive) {
     return;
   }
-  h.gold += 2.04 * dt;
+  h.gold += 2.04 * ECON * dt;
   for (let i = 0; i < 4; i++) {
     if (h.cds[i] > 0) {
       h.cds[i] -= dt;
@@ -192,7 +192,19 @@ function updHero(h, dt) {
     }
   }
   const inF = atFountain(h);
-  heal0(h, (inF ? h.maxHp * 0.09 : h.def.regen + h.def.regenL * growthUnits(h.lvl) + h.itemRegen) * dt);
+  // Fountain heals in pulses (every 0.25 s, 9%/s overall) like League's, not as a smooth stream.
+  let fountainPulse = 0;
+  if (inF) {
+    h.fountainT = (h.fountainT || 0) + dt;
+    while (h.fountainT >= 0.25) {
+      h.fountainT -= 0.25;
+      fountainPulse += 0.25;
+    }
+    heal0(h, h.maxHp * 0.09 * fountainPulse);
+  } else {
+    h.fountainT = 0;
+    heal0(h, (h.def.regen + h.def.regenL * growthUnits(h.lvl) + h.itemRegen) * dt);
+  }
   if (h.recovT > 0) {
     h.recovT -= dt;
     heal0(h, ((10 + 35 * (1 - h.hp / h.maxHp)) / 8) * dt);
@@ -200,14 +212,15 @@ function updHero(h, dt) {
   if (h.maxMp) {
     h.mp = Math.min(
       h.maxMp,
-      h.mp + (inF ? h.maxMp * 0.09 : h.def.mpRegen + h.def.mpRegenL * growthUnits(h.lvl)) * dt
+      h.mp +
+        (inF ? h.maxMp * 0.09 * fountainPulse : (h.def.mpRegen + h.def.mpRegenL * growthUnits(h.lvl)) * dt)
     );
   }
   if (!h.isPlayer) {
     h.thinkT -= dt;
     if (h.thinkT <= 0) {
       h.thinkT = DIFF[G.diff].think;
-      aiThink(h);
+      aiThinkPerceiving(h);
       if (G.storm) {
         stormGuard(h);
       }
@@ -499,6 +512,7 @@ function update(dt) {
   }
   G.t += dt;
   clogTick();
+  recordPlayerTrack();
   if (G.mode === 'zone') {
     stormTick(dt);
   }

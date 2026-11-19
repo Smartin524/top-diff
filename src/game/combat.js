@@ -374,10 +374,10 @@ function kill(src, tgt) {
       }
     } // 身边的兵被别人收掉：只计数，结算时显示
     if (src.type === 'hero') {
-      src.gold += tgt.gold;
+      src.gold += tgt.gold * ECON;
       src.cs++;
       if (src.isPlayer) {
-        text(tgt, '+' + tgt.gold, '#f2c14e', 40);
+        text(tgt, '+' + tgt.gold * ECON, '#f2c14e', 40);
         sfx('coin');
         impact(0.05);
         fx('ring', { x: tgt.x, y: tgt.y, r: 150, c: 0xf2c14e, life: 0.35 });
@@ -467,7 +467,7 @@ function kill(src, tgt) {
         k.weP = R5([0.6, 0.8, 1], k.ranks[3]);
       }
       k.kills++;
-      const g = G.first ? 300 : 400;
+      const g = (G.first ? 300 : 400) * ECON;
       k.gold += g;
       addXp(k, 140 + 40 * tgt.lvl);
       text(k, '击杀 +' + g, '#f2c14e', 90);
