@@ -665,6 +665,7 @@ function solveWeaponHand(arm, weapon, socket, side) {
 //   ground point along the weapon (+X from the grip) that touches the floor (default: the tip)
 //   at     torso-space [x, z] of that floor point before adjustment (default [38, 0], in front)
 //   grip   point along the weapon the right hand holds (default 0, the hilt)
+//   end    seconds into recall when it lifts back out (eases out over 0.4 s; default: never)
 const PLANT_RECALL = {
   garen: { dir: [0.15, -1, 0.1] },
   aatrox: { dir: [0.15, -1, 0.15] },
@@ -675,6 +676,8 @@ const PLANT_RECALL = {
   // the rapier stays point-down in front through the channel wind-up
   fiora: { start: 0.1, dir: [0.2, -1, 0.15] },
   // lean on the lamppost: base on the floor at his side, lamp up, hand halfway up the pole
+  // the clip stabs the sword into the ground for a moment: rest it point-down there instead
+  tryndamere: { start: 1.55, end: 4.45, dir: [0.2, -1, 0.15] },
   jax: { start: 0.45, dir: [0.12, 1, 0.1], ground: -60, at: [30, 55], grip: 150 }
 };
 const plantQuat = new THREE.Quaternion(),
@@ -682,14 +685,15 @@ const plantQuat = new THREE.Quaternion(),
   plantDir = new THREE.Vector3();
 function posePlantedRecall(e, u, m) {
   const cfg = PLANT_RECALL[e.kind];
-  const start = cfg?.start ?? 1.5;
-  if (!(e.recall > 0) || !cfg || 8 - e.recall < start) {
+  const start = cfg?.start ?? 1.5,
+    elapsed = 8 - e.recall;
+  if (!(e.recall > 0) || !cfg || elapsed < start || elapsed > (cfg.end ?? 99)) {
     return;
   }
   const ground = cfg.ground ?? TRAIL_TIPS[e.kind];
   // Slide from the hand-held position to the planted one instead of snapping (0.4 s).
   const held = u.wp.position.clone(),
-    k = motionEase((8 - e.recall - start) / 0.4);
+    k = Math.min(motionEase((elapsed - start) / 0.4), motionEase(((cfg.end ?? 99) - elapsed) / 0.4));
   if (cfg.dir) {
     plantQuat.setFromUnitVectors(plantAxis, plantDir.set(...cfg.dir).normalize());
     u.wp.quaternion.slerp(plantQuat, k);
