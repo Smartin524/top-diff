@@ -1159,7 +1159,7 @@ function update(dt){
  if(G.spawnQ.length)G.spawnQ=G.spawnQ.filter(q=>!q.done);
  for(const e of G.ents){e.moving=false;e.bush=e.type!=='tower'&&e.alive?bushOf(e.x,e.y):-1}
  for(const e of G.ents){if(!e.alive){e.seen=false;continue}
-  e.seen=e.type==='tower'||e.reveal>0||G.ents.some(o=>o.alive&&o.team!==e.team&&(e.bush<0||o.bush===e.bush)&&(o.x-e.x)**2+(o.y-e.y)**2<SIGHT[o.type]**2);   // 视野：对方单位视野半径内，且不在草里（或同草）
+  e.seen=e.type==='tower'||e.reveal>0||!!e.ignite||G.ents.some(o=>o.alive&&o.team!==e.team&&(e.bush<0||o.bush===e.bush)&&(o.x-e.x)**2+(o.y-e.y)**2<SIGHT[o.type]**2);   // 视野：对方单位视野半径内，且不在草里（或同草）；被点燃时全程暴露（草里也看得见）
   if(e.cutT>0)e.cutT-=dt;if(e.itemBurn){const burn=e.itemBurn;burn.time-=dt;burn.tick-=dt;if(burn.tick<=0){burn.tick=1;damage(burn.src,e,e.maxHp*.02,'magic',{itemProc:true,dot:true});}if(burn.time<=0)e.itemBurn=null;}
   e.atkT-=dt;if(e.stun>0)e.stun-=dt;if(e.slow>0)e.slow-=dt;if(e.hitT>0)e.hitT-=dt;if(e.reveal>0)e.reveal-=dt;if(e.type==='minion'&&e.shredT>0)e.shredT-=dt;
   if(e.hpLag>e.hp){if(e.lagT>0)e.lagT-=dt;else e.hpLag=Math.max(e.hp,e.hpLag-e.maxHp*.9*dt)}else e.hpLag=e.hp;
