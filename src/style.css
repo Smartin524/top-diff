@@ -1599,8 +1599,8 @@ h2 {
 #tabBoard {
   position: absolute;
   left: 50%;
-  top: 14%;
-  transform: translateX(-50%);
+  top: 50%;
+  transform: translate(-50%, -50%); /* centred on screen, like League's scoreboard */
   z-index: 60;
   width: min(720px, calc(100% - 32px));
   background: var(--panel);
@@ -1666,7 +1666,10 @@ h2 {
   bottom: -6px;
   min-width: 20px;
   height: 20px;
-  line-height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border-radius: 10px;
   background: var(--ink);
   border: 1px solid var(--trim);
@@ -1725,8 +1728,35 @@ h2 {
 }
 .tb-kda,
 .tb-cs {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+.tb-row > span {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.tb-row > .tb-name {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.tb-row > .tb-kda,
+.tb-row > .tb-cs {
+  justify-content: center;
+}
+.tb-head span {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+.tb-head span:nth-child(2),
+.tb-head span:nth-child(3) {
+  justify-content: center;
 }
 .tb-items {
   display: flex;
@@ -1749,8 +1779,9 @@ h2 {
 .tb-slot u {
   position: absolute;
   right: 2px;
-  bottom: 0;
+  bottom: 1px;
   font-size: 11px;
+  line-height: 1;
   text-decoration: none;
 }
 @media (max-width: 640px) {
@@ -1769,4 +1800,23 @@ h2 {
   .tb-head span:nth-child(2) {
     grid-column: 3;
   }
+}
+
+/* Toast: short notice in the upper middle of the screen (e.g. "can't afford") */
+#toast {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  z-index: 300; /* above the shop and menus */
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--red);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
 }

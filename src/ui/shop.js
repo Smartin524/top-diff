@@ -322,10 +322,12 @@ function tryBuy(id) {
       V.shopMsg = '已购买 ' + bought.join('、') + '，还差 ' + itemCost(p, id) + ' 合成' + ITEMS[id].name;
     } else {
       V.shopMsg = ITEMS[id].name + '：金币不足，也买不起任何散件';
+      toast(`金币不足：${ITEMS[id].name} 还差 ${Math.ceil(itemCost(p, id) - p.gold)}`);
       sfx('no');
     }
   } else {
     V.shopMsg = ITEMS[id].name + '：' + why;
+    toast(`买不了 ${ITEMS[id].name}：${why}`);
     sfx('no');
   }
   renderShop();

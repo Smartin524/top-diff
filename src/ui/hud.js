@@ -282,3 +282,13 @@ function renderTabBoard() {
     $('tabBoard').innerHTML = html;
   }
 }
+
+// Short notice in the upper middle of the screen; a new one replaces the current one.
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.style.opacity = '0'), 1800);
+}
