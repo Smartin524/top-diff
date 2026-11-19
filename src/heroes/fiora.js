@@ -165,7 +165,7 @@ function tryVital(h, t) {
       continue;
     }
     v.sides.splice(k, 1);
-    damage(h, t, (0.03 + (0.04 * bAD(h)) / 100) * t.maxHp, 'true');
+    damage(h, t, (0.04 + (0.04 * bAD(h)) / 100) * t.maxHp, 'true'); // 加强：3% → 4%
     heal(h, 35 + (65 * (h.lvl - 1)) / 17);
     h.fms = 1.85;
     h.fmsP = 0.2 + 0.1 * h.ranks[3];

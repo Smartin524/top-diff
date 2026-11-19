@@ -66,6 +66,52 @@ function stormRender() {
   }
 }
 
+// Mordekaiser's Death Realm: a walled arena both heroes are locked inside. During the 0.5 s
+// cast the same circle grows in at the spot it will appear.
+function realmRender(t) {
+  if (!V.realmG) {
+    const g = (V.realmG = new THREE.Group()),
+      c = 0x7dffb0;
+    V.realmRing = P(GEO.uring, basic(c, 0.95), 0, 10, 0, g);
+    V.realmFloor = P(
+      geo('disc', () => flat(new THREE.CircleGeometry(1, 40))),
+      basic(0x0c241c, 0.35),
+      0,
+      4,
+      0,
+      g
+    );
+    V.realmWall = P(
+      geo('realmWall', () => new THREE.CylinderGeometry(1, 1, 1, 64, 1, true)),
+      basic(c, 0.18),
+      0,
+      0,
+      0,
+      g
+    );
+    scene.add(g);
+  }
+  const R = G.realm,
+    cast = !R && G.delayed.find(d => d.realmTarget && d.t > 0 && d.realmCaster);
+  V.realmG.visible = !!(R || cast);
+  if (!V.realmG.visible) {
+    return;
+  }
+  const x = R ? R.x : (cast.realmCaster.x + cast.realmTarget.x) / 2,
+    y = R ? R.y : (cast.realmCaster.y + cast.realmTarget.y) / 2,
+    grow = R ? 1 : 1 - clamp(cast.t / cast.total, 0, 1),
+    r = REALM_RADIUS * (R ? 1 : 0.35 + 0.65 * grow),
+    h = R ? 260 : 260 * grow,
+    pulse = 0.5 + 0.5 * Math.sin(t * 4);
+  V.realmG.position.set(x, 0, y);
+  V.realmRing.scale.set(r, 1, r);
+  V.realmFloor.scale.set(r, 1, r);
+  V.realmWall.scale.set(r, h, r);
+  V.realmWall.position.y = h / 2;
+  V.realmWall.material.opacity = (R ? 0.14 + 0.08 * pulse : 0.1) * (R && R.t < 1 ? R.t : 1);
+  V.realmRing.material.opacity = R ? 0.75 + 0.25 * pulse : 0.6;
+}
+
 function render(dt) {
   if (V.envAnim) {
     V.envAnim(dt);
@@ -288,6 +334,7 @@ function render(dt) {
   }
   $('gl').style.cursor = G.amove ? 'crosshair' : hv ? 'pointer' : 'default';
   stormRender();
+  realmRender(G.t);
   renderer.render(scene, camera);
   drawOverlay();
 }

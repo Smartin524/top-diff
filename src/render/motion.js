@@ -664,6 +664,9 @@ function posePlantedRecall(e, u, m) {
     return;
   }
   const tipLength = TRAIL_TIPS[e.kind];
+  // Slide from the hand-held position to the planted one instead of snapping (0.4 s).
+  const held = u.wp.position.clone(),
+    k = motionEase((8 - e.recall - 1.5) / 0.4);
   u.wp.position.x = 38;
   u.wp.position.z = 0;
   m.updateWorldMatrix(true, true);
@@ -671,6 +674,7 @@ function posePlantedRecall(e, u, m) {
   const target = u.up.worldToLocal(new THREE.Vector3(tip.x, 8, tip.z));
   const current = u.up.worldToLocal(tip.clone());
   u.wp.position.add(target.sub(current));
+  u.wp.position.lerpVectors(held, u.wp.position, k);
   u.up.updateWorldMatrix(true, true);
   solveWeaponHand(u.aR, u.wp, 0, 1);
   u.up.updateWorldMatrix(true, true);

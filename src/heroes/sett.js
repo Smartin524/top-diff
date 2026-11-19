@@ -283,7 +283,7 @@ function aiComboSett(me, foe, ctx) {
     ready(1) &&
     me.lock <= 0 &&
     recentDmg(me) > me.maxHp * 0.12 &&
-    me.grit > me.maxHp * 0.15 &&
+    settWWorth(me, foe) &&
     d < 700
   ) {
     cast(1, SETT.wWindup * 0.5);
@@ -294,8 +294,19 @@ function aiComboSett(me, foe, ctx) {
     !ready(2) &&
     G.t - (me.eT || -9) > 1 &&
     d < 650 &&
+    settWWorth(me, foe) &&
     (me.grit > me.maxHp * 0.25 || killable || foe.stun > 0.5 || foe.slow > 0)
   ) {
     cast(1, SETT.wWindup * 0.5);
   }
+}
+
+// Sett's W is only worth it with a real grit bank (shield + damage scale with it), or when the
+// true-damage centre alone finishes the target.
+function settWWorth(me, foe) {
+  if (me.grit >= me.maxHp * 0.2) {
+    return true;
+  }
+  const power = R5([80, 100, 120, 140, 160], me.ranks[1]) + me.grit * (0.25 + 0.0025 * bAD(me));
+  return foe.hp + (foe.shield || 0) < power;
 }

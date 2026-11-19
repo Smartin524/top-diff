@@ -656,6 +656,7 @@ function update(dt) {
     h._py = h.y;
   }
   collide();
+  clampRealm();
   for (const p of G.projs) {
     const t = p.target;
     if (!t.alive) {

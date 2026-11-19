@@ -626,41 +626,8 @@ function heroInd(e, m, u) {
     o.userData.ring.material.opacity = 0.6 + 0.35 * pulse;
     o.userData.disc.material.opacity = 0.08 + 0.08 * pulse;
   }
-  // 莫德凯撒大招：施法 0.5 秒里目标脚下一圈收拢的光圈，进入领域后两人脚下都有领域圈
-  const rc = G.delayed.find(d => d.realmTarget === e && d.t > 0);
-  o = ind(m, u, 'rcast', e.alive && !!rc, o => {
-    auraRing(o, 1, 0x7dffb0);
-    const g = P(GEO.uring, basic(0x7dffb0, 1), 0, 12, 0, o);
-    o.userData.out = g;
-  });
-  if (o) {
-    const k = clamp(rc.t / rc.total, 0, 1),
-      R = 150 + 230 * k;
-    o.userData.ring.scale.set(R, 1, R);
-    o.userData.disc.scale.set(R, 1, R);
-    o.userData.spin.scale.set(R, 1, R);
-    o.userData.spin.rotation.y = -t * 4;
-    o.userData.disc.material.opacity = 0.18 + 0.2 * (1 - k);
-    o.userData.out.scale.set(150, 1, 150);
-    o.userData.out.material.opacity = 0.6 + 0.4 * pulse;
-  }
-  o = ind(m, u, 'realm', e.alive && !!G.realm && !!e.realm, o => {
-    auraRing(o, 190, 0x7dffb0);
-    const d2 = P(
-      geo('disc', () => flat(new THREE.CircleGeometry(1, 40))),
-      basic(0x0c241c, 0.45),
-      0,
-      5,
-      0,
-      o
-    );
-    d2.scale.set(190, 1, 190);
-  });
-  if (o) {
-    o.userData.spin.rotation.y = t * 1.2;
-    o.userData.ring.material.opacity = 0.7 + 0.3 * pulse;
-    o.userData.disc.material.opacity = 0.12 + 0.08 * pulse;
-  }
+  // 莫德凯撒大招的领域圈画在 render/frame.js 的 realmRender（整块场地，不跟人走）
+
   // 护盾（莫德凯撒 W）：半透明罩子
   o = ind(m, u, 'sh', e.alive && e.shield > 0, o => {
     const b = P(sph(1), basic(0xbfffe0, 0.18), 0, 150, 0, o);

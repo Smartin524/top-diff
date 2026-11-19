@@ -126,6 +126,7 @@ function castMordekaiser(h, i, ang, rk) {
     total: 0.5,
     hide: true,
     realmTarget: t,
+    realmCaster: h,
     fn() {
       if (!h.alive || !t.alive || G.realm) {
         return;
@@ -137,13 +138,33 @@ function castMordekaiser(h, i, ang, rk) {
       recalc(h);
       recalc(t);
       h.realm = t.realm = true;
-      G.realm = { t: 7, a: h, b: t };
+      // The realm is an arena centred between the two; neither can leave it until it ends.
+      G.realm = { t: 7, a: h, b: t, x: (h.x + t.x) / 2, y: (h.y + t.y) / 2, r: REALM_RADIUS };
       fx('pillar', { x: t.x, y: t.y, c: 0x7dffb0, life: 0.6 });
       fx('pillar', { x: h.x, y: h.y, c: 0x7dffb0, life: 0.6 });
     }
   });
   h.cds[3] = skillCd(h, 3);
   return true;
+}
+
+const REALM_RADIUS = 620;
+// Keep both realm heroes inside the arena (walking, dashes and flash all stop at the wall).
+function clampRealm() {
+  const R = G.realm;
+  if (!R) {
+    return;
+  }
+  for (const h of [R.a, R.b]) {
+    const dx = h.x - R.x,
+      dy = h.y - R.y,
+      d = Math.hypot(dx, dy),
+      lim = R.r - h.r;
+    if (d > lim) {
+      h.x = R.x + (dx / d) * lim;
+      h.y = R.y + (dy / d) * lim;
+    }
+  }
 }
 
 function endRealm() {

@@ -256,7 +256,7 @@ function aiThink(me) {
       // 瑟提：对面贴上来就 E 拉晕/减速，豪意够就开 W 吃盾
       if (ready(2) && me.lock <= 0 && d < 400 + foe.r) {
         settE();
-      } else if (ready(1) && me.lock <= 0 && d < 450 && me.grit > me.maxHp * 0.12) {
+      } else if (ready(1) && me.lock <= 0 && d < 450 && settWWorth(me, foe)) {
         cast(1, SETT.wWindup * 0.5);
       }
     }
@@ -361,7 +361,15 @@ function aiThink(me) {
   ) {
     castAt(3, foe.x, foe.y);
   }
-  if (me.kind === 'sett' && seen && foe.alive && G.t - (me.eT || -9) < 1 && ready(1) && me.lock <= 0) {
+  if (
+    me.kind === 'sett' &&
+    seen &&
+    foe.alive &&
+    G.t - (me.eT || -9) < 1 &&
+    ready(1) &&
+    me.lock <= 0 &&
+    settWWorth(me, foe)
+  ) {
     const st = foe.stun >= SETT.wWindup - 0.1,
       lt = st ? 0 : SETT.wWindup * 0.55;
     if (castAt(1, st ? foe.x : ax(lt), st ? foe.y : ay(lt))) {

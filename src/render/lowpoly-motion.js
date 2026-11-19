@@ -247,6 +247,12 @@ function swordTransition(pose, rig) {
 // Samples store eleven unit directions per frame, in actor space (+X forward).
 // Bone lengths, meshes, materials and weapon sockets belong to the local rig.
 const poseCache = new Map();
+const DARIUS_AXE_FORWARD = {
+  Idle1: [0.85, -0.05, -0.25],
+  Spell2_Idle: [0.85, -0.05, -0.25],
+  Run: [0.8, 0.1, -0.3],
+  Spell2_Run: [0.8, 0.1, -0.3]
+};
 // Idle loops whose source sway reads as jitter on these chunky bodies: play slower
 // (rate) and pull each joint part of the way toward its average direction (calm).
 const CLIP_TUNE = { 'tryndamere/Idle1': { rate: 0.55, calm: 0.5 } };
@@ -311,11 +317,17 @@ function samplePose(e, u) {
       v.setComponent(k, bytes[a + i + k] + (bytes[b + i + k] - bytes[a + i + k]) * mix - 128);
     }
     v.normalize();
+    // Darius's sampled idle/run hold the axe head up behind his shoulder; carry it low in front.
+    const carry = j === 10 && e.kind === 'darius' && DARIUS_AXE_FORWARD[key];
+    if (carry) {
+      v.set(...carry).normalize();
+    }
     if (tune?.calm) {
       v.lerp(clipMean(cacheKey, bytes)[j], tune.calm).normalize();
     }
     rig.directions[j].lerp(v, weight).normalize();
   }
+
   return rig;
 }
 const limbAxis = new THREE.Vector3(),
@@ -407,7 +419,7 @@ function orientAxeEdge(rig, wp) {
   if (dt > 0) {
     edgeTarget.copy(dir).sub(rig.prevDir);
     if (edgeTarget.length() / dt < 3) {
-      edgeTarget.set(1, 0, 0);
+      edgeTarget.set(1, -1, 0).normalize(); // still: edge forward when upright, down when level
     }
     edgeTarget.addScaledVector(dir, -edgeTarget.dot(dir));
     if (edgeTarget.lengthSq() > 1e-6) {
