@@ -247,6 +247,25 @@ function swordTransition(pose, rig) {
 // Samples store eleven unit directions per frame, in actor space (+X forward).
 // Bone lengths, meshes, materials and weapon sockets belong to the local rig.
 const poseCache = new Map();
+// Ease a unit direction toward a target along the sphere (a fraction k of the remaining angle).
+// Linear blending flips a limb or weapon through itself when the two directions are nearly
+// opposite, which shows up as a one-frame teleport between clips.
+const turnAxis = new THREE.Vector3();
+function turnToward(cur, target, k) {
+  const dot = clamp(cur.dot(target), -1, 1);
+  if (k >= 1 || dot > 0.99999) {
+    cur.copy(target);
+    return;
+  }
+  turnAxis.crossVectors(cur, target);
+  if (turnAxis.lengthSq() < 1e-8) {
+    turnAxis.set(0, 1, 0).cross(cur);
+    if (turnAxis.lengthSq() < 1e-8) {
+      turnAxis.set(1, 0, 0);
+    }
+  }
+  cur.applyAxisAngle(turnAxis.normalize(), Math.acos(dot) * k).normalize();
+}
 const DARIUS_AXE_FORWARD = {
   Idle1: [0.85, -0.05, -0.25],
   Spell2_Idle: [0.85, -0.05, -0.25],
@@ -325,7 +344,7 @@ function samplePose(e, u) {
     if (tune?.calm) {
       v.lerp(clipMean(cacheKey, bytes)[j], tune.calm).normalize();
     }
-    rig.directions[j].lerp(v, weight).normalize();
+    turnToward(rig.directions[j], v, weight);
   }
 
   return rig;
