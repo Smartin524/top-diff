@@ -41,4 +41,6 @@
 - `node tools/ai-lab/versus.cjs '{"lvlW":0.3}' '{}' 324`：两套参数对打，两边各执一次。
 - `node tools/ai-lab/tuner.cjs --hours=8 --work=<目录> --push`：每轮随机改 1~2 个参数和现役参数对打，候选胜率 ≥55% 再复核一轮，合计 ≥53.5% 就写回 `AITUNE`、打包、跑测试、提交（加 `--push` 会推送）。采用记录写在 `tools/ai-lab/REPORT.md`，逐局结果和日志留在工作目录。
 
+- `node tools/ai-lab/duel.cjs mordekaiser i6653,dshield,boots mordekaiser i4633,dshield,boots 9 200`：单挑实验。没有小兵、双方指定等级和装备、强制打到一方死，左右各打一半，输出胜率、交战时长和剩血。
+
 需要先 `npm install`（用到 `linkedom`）。

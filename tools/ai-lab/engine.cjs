@@ -39,6 +39,8 @@ module.exports = function makeEngine(htmlPath) {
   const kill0=kill;kill=function(src,tgt){if(!SIM&&tgt.type==='hero'){stats.deaths[tgt.team]++;const k=enemyHero(tgt);if(!stats.firstKill&&(src===k||G.t-tgt.lastHeroDmg<10))stats.firstKill={t:G.t,team:k.team,lv:[G.player.lvl,G.ai.lvl],storm:!!tgt.stormDeath}}return kill0(src,tgt)};
   return {
    state:()=>G, step:update, stats:()=>stats,
+   // Evaluate code inside the game scope (all game globals visible), e.g. run('recall(G.player)').
+   run:code=>eval(code),
    start(a,b,m,o){o=o||{};pick=a;foePick=b;mode=m;AITEST.noRecall=false;AITEST.aggro=0;ROLL.t=-1;
     stats={deaths:[0,0],firstKill:null};newGame(a,b,m);G.player.isPlayer=false;G.ai.isPlayer=false;
     G.player.tune=o.tune0||null;G.ai.tune=o.tune1||null}
