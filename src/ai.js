@@ -94,6 +94,8 @@ const INTENT_ORDER={safe:0,farm:1,pressure:2,allin:3,push:1};
 /* AI 可调参数。tools/ai-lab 的自对弈调参会改写下面这一行（保持单行 JSON），每一方也可以用 me.tune 单独覆盖。 */
 const AITUNE=/*AITUNE*/{"lvlW":0.2,"spikeK":1.25,"raceLead":0.1,"raceBack":0.25,"powerW":0.6,"allinT":0.35,"pressT":0.08,"safeT":0.35,"fightFarm":0.3,"fightPress":0.12,"fightSafe":0.45,"holdFarm":0.05,"shadowD":260,"shadowGap":0.2,"huntT":3.5}/*END*/;
 const TN=(me,k)=>me.tune&&me.tune[k]!==undefined?me.tune[k]:AITUNE[k];
+// 预演看多远：horizon 秒（每步 0.05 秒）；电脑卡的时候降到三分之二
+const rolloutSteps=(me,full)=>Math.round((TN(me,'horizon')||1.8)*(full?1:2/3)/.05);
 const INTENT_HOLD={safe:.08,farm:.05,pressure:0,allin:-.04,push:.05};   // 预演里“卡距离补刀”的额外加分
 const INTENT_FIGHT={safe:.45,farm:.3,pressure:.12,allin:0,push:.3};      // 启发式里不在交战时开打的门槛
 function laneAdvantage(me,foe){
@@ -288,12 +290,16 @@ function aiThink(me){const NEW=!me.legacy;
  // 预演：交手距离内每 0.45 秒比较三种打法（全力打 / 卡距离不打 / 后撤）
  if(!SIM&&seen&&d<1100&&foe.alive&&!atFountain(me)&&!(me.recall>0)){let PL=PLANS.get(me);if(!PL){PL={q:[],res:{},next:0,best:null,until:0,kill:false};PLANS.set(me,PL)}
   if (PL.batch && G.t - PL.batch.time > .6) { PL.q = []; PL.batch = null; }
+  // 对面交了技能 / 召唤师技能（或刚转好）：局面变了，不等下一轮 0.45 秒，马上重新预演
+  const sig = foe.cds.map(c => c > 0 ? 1 : 0).join('') + foe.sums.map(c => c > 0 ? 1 : 0).join('');
+  if (TN(me,'react') && PL.sig !== undefined && sig !== PL.sig && G.t - (PL.started ?? -9) > .15) { PL.q = []; PL.batch = null; PL.next = G.t; }
+  PL.sig = sig;
   if (!PL.q.length && G.t >= PL.next) {
    const modern = NEW && !AIOFF.search;
    PL.q = modern ? planOptions(me,foe) : ['fight','hold','back'];
-   PL.res = {};
+   PL.res = {}; PL.started = G.t;
    PL.batch = {start: snapshotMatch(), seed: 1+Math.floor(Math.random()*2e9),
-    time: G.t, modern, steps: modern && !(PL.slow>G.t || AIOFF.horizon) ? 36 : 24};
+    time: G.t, modern, steps: rolloutSteps(me, modern && !(PL.slow>G.t || AIOFF.horizon))};
   }
   if (PL.q.length && ROLL.t !== G.t) {
    ROLL.t = G.t;
