@@ -45,6 +45,7 @@ function snapshotMatch() {
  const records = new Map();
  function visit(object) {
   if (!object || typeof object !== 'object' || records.has(object)) return;
+  if (object.isObject3D || object.isMaterial || object.isBufferGeometry || object.isTexture) return;   // 画面层挂在对局数据上的 Three.js 对象（技能预警圈等）不进快照
   const fields = saveFields(object);
   records.set(object, fields);
   if (object instanceof Map) {
@@ -85,6 +86,43 @@ const PLANS=new WeakMap(),ROLL={t:-1};
 // 强势期：各英雄 1~5 级 / 6~10 级 / 11 级以后的相对强度（1 为平均）
 const POWER={rage:[1.25,1.05,.9],bleed:[1.2,1.1,.95],blade:[.95,1.1,1.05],iron:[.9,1.05,1.1],wm:[.85,1,1.25],duel:[.95,1.05,1.15],tryn:[.85,1,1.25],garen:[1.05,1.05,.95],sett:[1.15,1.05,.95]};
 var AIOFF={jaxleap:true};   // 评测用：关掉某项新打法
+// 压测用开关（正常游戏全部关闭）：noRecall 不主动回城；aggro 提高双方战斗欲望（0 正常，0.3 明显更凶）
+var AITEST={noRecall:false,aggro:0};
+/* 对线意图：像人一样先定一个持续几秒的大方向，再由预演和启发式决定这一下打不打。
+   farm 正常补刀 / pressure 找机会换血 / allin 找机会击杀 / safe 稳住补塔下刀 / push 推线（对面不在或我方要回城） */
+const INTENT_ORDER={safe:0,farm:1,pressure:2,allin:3,push:1};
+/* AI 可调参数。tools/ai-lab 的自对弈调参会改写下面这一行（保持单行 JSON），每一方也可以用 me.tune 单独覆盖。 */
+const AITUNE=/*AITUNE*/{"lvlW":0.2,"spikeK":1.25,"raceLead":0.1,"raceBack":0.25,"powerW":0.6,"allinT":0.35,"pressT":0.08,"safeT":0.35,"fightFarm":0.3,"fightPress":0.12,"fightSafe":0.45,"holdFarm":0.05,"shadowD":260,"shadowGap":0.2,"huntT":3.5}/*END*/;
+const TN=(me,k)=>me.tune&&me.tune[k]!==undefined?me.tune[k]:AITUNE[k];
+const INTENT_HOLD={safe:.08,farm:.05,pressure:0,allin:-.04,push:.05};   // 预演里“卡距离补刀”的额外加分
+const INTENT_FIGHT={safe:.45,farm:.3,pressure:.12,allin:0,push:.3};      // 启发式里不在交战时开打的门槛
+function laneAdvantage(me,foe){
+ const hpP=me.hp/me.maxHp,fP=foe.hp/foe.maxHp;let a=(hpP-fP)+(powerAt(me)-powerAt(foe))*TN(me,'powerW')+(me.lvl-foe.lvl)*TN(me,'lvlW')+levelEdge(me,foe);
+ for(let i=0;i<4;i++){if(foe.ranks[i]>0&&foe.cds[i]>3)a+=i===3?.12:.05;if(me.ranks[i]>0&&me.cds[i]>3)a-=i===3?.12:.05}
+ if(foe.sums[0]>0)a+=.1;if(me.sums[0]>0)a-=.1;
+ const worth=h=>h.items.reduce((s,id)=>s+(ITEMS[id]?.cost||0),0);a+=(worth(me)-worth(foe))/2500;
+ if(me.lvl<6&&foe.lvl<6&&me.lvl>=5&&totalXp(me)>totalXp(foe)+60)a+=.08;   // 快先到 6
+ return a+AITEST.aggro}
+// 对面回城时，我能不能在读条结束前走到攻击距离（顺带避开对面塔）
+function recallChase(me,foe,seen){if(!seen||!foe.alive||!(foe.recall>0)||me.hp/me.maxHp<.25)return false;
+ const enT=G.towers[1-me.team],gap=dist(me,foe)-atkRange(me)-foe.r;if(enT.alive&&dist(foe,enT)<enT.range-40)return false;
+ return gap<speedOf(me)*(foe.recall-.4)}
+function laneIntent(me,foe,seen){
+ const hpP=me.hp/me.maxHp,catchRecall=recallChase(me,foe,seen),away=!foe.alive||(foe.recall>0&&!catchRecall)||(!seen&&me.lastFoe&&G.t-me.lastFoe.t>6);
+ let want;
+ if(away)want='push';
+ else if(catchRecall)want='allin';   // 对面在我够得着的地方回城：上去打断
+ else{const a=laneAdvantage(me,foe),fP=foe.hp/foe.maxHp;
+  if(hpP<.3&&a<0)want='safe';
+  else if(a>TN(me,'allinT')||(fP<.3&&hpP>fP+.2))want='allin';
+  else if(a>TN(me,'pressT'))want='pressure';
+  else if(a<-TN(me,'safeT'))want='safe';
+  else want='farm'}
+ const cur=me.aiIntent;
+ // 承诺：没到期就不换，除非局面剧变（对面离线、或者从稳到凶跨了两档）
+ if(cur&&cur!==want&&G.t<(me.aiIntentUntil||0)&&want!=='push'&&cur!=='push'&&Math.abs(INTENT_ORDER[want]-INTENT_ORDER[cur])<2)return cur;
+ if(cur!==want){me.aiIntent=want;me.aiIntentUntil=G.t+4+Math.random()*3}
+ return want}
 // 最近一秒多挨了多少伤害（随时间衰减）
 const recentDmg=h=>(h.rd||0)*Math.exp(-(G.t-(h.rdT||G.t))*1.5);
 // 兵线状态：自家兵不比对面少，或者刚把兵推进对面塔，回城才不亏兵
@@ -100,8 +138,24 @@ function towerPrep(me,list,tw){if(me.atkT>.25)return null;let best=null;
 const SHORT_TRADE=new Set(['rage','duel','blade','wm','tryn']);   // 打一套就走的英雄；瑟提、莫德、诺手、蛮王、盖伦靠持续作战
 const powerAt=h=>{const p=POWER[h.kind]||[1,1,1];return h.lvl<6?p[0]:h.lvl<11?p[1]:p[2]};
 const totalXp=h=>{let s=h.xp;for(let l=1;l<h.lvl;l++)s+=need(l);return s};
+/* 抢等级：2、3、6 级是强势点（多一个技能 / 技能升级 / 大招）。
+   同级、下一级就是强势点时算谁先到：我先到 → 先压住对面吃经验，升上去那一刻就打；对面先到 → 提前往后让，别在它升级时吃一套。
+   已经差了一级（对面卡在强势点前）就按领先程度压人，大招等级差最狠。 */
+const SPIKE={2:.3,3:.22,6:.4};
+function levelEdge(me,foe){
+ if(AIOFF.xpedge)return 0;
+ const d=me.lvl-foe.lvl;
+ if(d>0&&SPIKE[foe.lvl+1]&&foe.lvl+1<=me.lvl)return TN(me,'spikeK')*SPIKE[foe.lvl+1]*(foe.lvl+1===6&&me.ranks[3]>0&&me.cds[3]>3?.4:1);   // 我已到强势点、对面没到
+ if(d<0&&SPIKE[me.lvl+1]&&me.lvl+1<=foe.lvl)return -TN(me,'spikeK')*SPIKE[me.lvl+1]*(me.lvl+1===6&&foe.ranks[3]>0&&foe.cds[3]>3?.4:1);
+ if(d===0&&SPIKE[me.lvl+1]&&me.lvl<18){const mine=need(me.lvl)-me.xp,theirs=need(foe.lvl)-foe.xp;
+  if(mine<=60&&mine+30<theirs)return TN(me,'raceLead');              // 再一个近战兵就升，对面还差得多：往前压，挡它吃经验
+  if(theirs<=60&&theirs+30<mine)return -TN(me,'raceBack')}           // 对面马上升：先往后让一步
+ return 0}
 // 候选打法：全力打 / 短换（打 0.7 秒就撤）/ 卡距离 / 后撤，召唤师技能在手且对面血不多时再加一个“梭哈”
 function planOptions(me,foe){const o=AIOFF.tradeplan||!SHORT_TRADE.has(me.kind)?['fight','hold','back']:['fight','trade','hold','back'];/* 短换只给打一套就走的英雄 */if(!AIOFF.allin&&(me.sums[0]<=0||me.sums[1]<=0)&&foe.hp/foe.maxHp<.6&&me.hp/me.maxHp>.3)o.push('allin');return o}
+// 技能“欠账”：还在冷却的技能和召唤师技能折算成分数（越大越亏）
+function cooldownDebt(h){let v=0;for(let i=0;i<4;i++)if(h.ranks[i]>0)v+=(i===3?.12:.04)*Math.min(Math.max(0,h.cds[i]||0),12)/12;
+ return v+(h.sums[0]>0?.08:0)+(h.sums[1]>0?.05:0)}
 // 预演：每种打法用同一串随机数（公平比较），看得更远，评分加上经验差和停在对面塔下的风险
 function evaluatePlan(me, mode, batch) {
  // 不同候选分帧计算，但起点、随机序列和预测时长必须相同。
@@ -120,6 +174,8 @@ function evaluatePlan(me, mode, batch) {
   const foe = enemyHero(me);
   const myHp = me.hp, foeHp = foe.hp;
   const goldLead = me.gold - foe.gold, xpLead = totalXp(me) - totalXp(foe);
+  const valued = batch.modern && !AIOFF.value;
+  const cd0 = valued ? [cooldownDebt(me), cooldownDebt(foe)] : null;
   for (const h of [G.player, G.ai]) {
    h.isPlayer = false;
    h.thinkT = Math.random() * .06;
@@ -136,6 +192,12 @@ function evaluatePlan(me, mode, batch) {
    score += (totalXp(me) - totalXp(foe) - xpLead) / 600;
    const tower = G.towers[1-me.team];
    if (me.alive && tower.alive && tower.target === me) score -= .25;
+  }
+  if (valued) {
+   // 预演结束时的局面估值：交掉的技能和闪现还没转好是代价；残血比满血更危险（同样掉 10% 血，越低越亏）
+   score += (cooldownDebt(foe) - cd0[1]) - (cooldownDebt(me) - cd0[0]);
+   const shape = p => -(1 - p) * (1 - p), pm = me.alive ? me.hp / me.maxHp : 0, pf = foe.alive ? foe.hp / foe.maxHp : 0;
+   score += .3 * ((shape(pm) - shape(myHp / me.maxHp)) - (shape(pf) - shape(foeHp / foe.maxHp)));
   }
   return {fd: !foe.alive || !!(G.ending && foe.hp <= 0), md: !me.alive, score};
  } finally {
@@ -167,6 +229,30 @@ function aiZone(me){
    if(d.follow&&d.inner>100&&need>reach&&dd-d.inner+60<reach){need=dd-d.inner+60;tx=me.x-dx/dd*need;ty=me.y-dy/dd*need}else{tx=me.x+dx/dd*(need+40);ty=me.y+dy/dd*(need+40)}}
   return {tx,ty,need,d}}
  return null}
+/* 缩圈：电脑尽量待在圈里（快缩时提前进到下一圈）。例外：
+   ① 对面残血、自己血够在圈外撑一会儿 → 追出去收人；② 躲技能可以短暂出圈；
+   ③ 这一下就能赢（第 100 刀、残血塔）才出圈补兵/拆塔——平时圈外那点经济不值得掉的血；
+   ④ 本来就在圈外（复活、刚被打出去）→ 沿兵线往圈里走；⑤ 在圈里回城照常，圈外回城会被烧死就取消。 */
+function stormSafeR(s){return Math.max(160,(s.shrinking||s.left<7?s.next:s.r)-140)}
+function stormPull(x,y,R){const L=locate(x,y);if(stormD(x,y)<=R)return {x,y};
+ let a=L.s,b=MIDS,off=clamp(L.off,-HW+80,HW-80);for(let i=0;i<14;i++){const m=(a+b)/2,q=ptAt(m,off);if(stormD(q.x,q.y)<=R)b=m;else a=m}
+ return ptAt(b,off)}
+function stormGuard(me){const s=G.storm;if(!s||!me.alive)return;
+ const R=stormSafeR(s),hpP=me.hp/me.maxHp,foe=enemyHero(me),out=stormD(me.x,me.y)>s.r;
+ if(atFountain(me)&&hpP<.95&&!(me.intent&&me.intent.type==='attack'))return;   // 泉水不掉血，补满再走
+ if(me.recall>0){if(out&&hpP<s.dps*8+.12){me.recall=0;const q=stormPull(me.x,me.y,R);me.intent={type:'move',x:q.x,y:q.y}}return}
+ const it=me.intent;let dest=null;
+ if(it&&it.type==='attack'&&it.target)dest=it.target;else if(it&&(it.type==='move'||it.type==='amove'))dest=it;
+ const back=me.stormOut>0?(stormD(me.x,me.y)-s.r)/Math.max(1,speedOf(me)):0,afford=hpP-s.dps*(back+3)>.18;   // 出圈预算：算上走回来的时间还剩多少血
+ if(dest){
+  if(stormD(dest.x,dest.y)<=R)return;
+  if(it.type==='attack'&&it.target===foe&&foe.alive&&foe.seen&&(foe.hp/foe.maxHp<.3||me.hp>foe.hp*2.2)&&afford)return;   // ① 追杀
+  if(it.dodge&&hpP-s.dps*(back+1.5)>.05)return;   // ② 躲技能
+  const tg=it.type==='attack'&&it.target;
+  if(tg&&afford&&G.mode!=='tower'&&tg.type==='minion'&&me.cs>=99&&tg.hp<=lhHit(me,tg))return;   // ③ 第 100 刀
+  if(tg&&afford&&tg.type==='tower'&&tg===G.towers[1-me.team]&&tg.hp<tg.maxHp*.12)return;   // ③ 残血塔
+  const q=stormPull(dest.x,dest.y,R);me.intent={type:'move',x:q.x,y:q.y};me.wind=0;return}
+ if(out||stormD(me.x,me.y)>R){const q=stormPull(me.x,me.y,R);me.intent={type:'move',x:q.x,y:q.y}}}   // ④ 没事做也往圈里站
 // 补刀预测：t 秒后小兵还剩多少血（算上正在打它的小兵、防御塔和飞行中的弹道）
 const towerMinionHit=m=>m.maxHp*(m.kind==='melee'?.45:m.kind==='caster'?.7:.14)+1;
 // 一个兵接下来要挨的打：[第一下到的时间, 间隔, 伤害]
@@ -195,6 +281,7 @@ function aiThink(me){const NEW=!me.legacy;
  const goS=(s,off)=>{const p=ptAt(sMe+clamp(s-sMe,-650,650),off===undefined?myOff:off);me.intent={type:'move',x:p.x,y:p.y}};
  const seen=foe.alive&&foe.seen,d=seen?dist(me,foe):9999,hpP=me.hp/me.maxHp,fP=foe.hp/foe.maxHp;
  if(seen)me.lastFoe={x:foe.x,y:foe.y,t:G.t};
+ const intent=NEW&&!AIOFF.intent?(SIM?(me.aiIntent||'farm'):laneIntent(me,foe,seen)):'farm';   // 预演里沿用当前意图，不重新拍板
  const fog=!seen&&foe.alive&&me.lastFoe&&G.t-me.lastFoe.t<4&&nearBush(me.lastFoe.x,me.lastFoe.y,120)>=0?me.lastFoe:null;   // 对面刚钻进草：那片草先当危险区
  const jukeTo=()=>{if(!seen||d>800||me.bush>=0)return null;for(let i=0;i<3;i++){const ds=(BUSH[i]-sMe)*-fw;if(ds<-200||ds>650)continue;   // 撤退路上有草就先钻进去断视野
    const q=ptAt(BUSH[i],HW-135);if(Math.hypot(q.x-me.x,q.y-me.y)<560)return q}return null};
@@ -214,8 +301,13 @@ function aiThink(me){const NEW=!me.legacy;
    PL.res[md] = evaluatePlan(me, md, PL.batch);
    const cost = performance.now()-t0;
    if(cost>(NEW?9:6))PL.slow=G.t+5;
-   if(!PL.q.length){PL.batch=null;const R=PL.res;let best='hold',bs=R.hold.score+(NEW&&!AIOFF.patient?.16:.05);   // 补兵为主：打比站着补兵好得多才去换血
-    for(const k in R)if(k!=='hold'&&R[k].score>bs){bs=R[k].score;best=k}
+   if(!PL.q.length){PL.batch=null;const R=PL.res;
+    // 补兵的额外加分由当前意图决定（原来固定 +0.16，几乎压掉了所有换血）；上一次的选择再加一点粘性，分差很小时不来回换
+    const holdBias=NEW&&!AIOFF.patient?(AIOFF.intent?.16:(intent==='farm'?TN(me,'holdFarm'):INTENT_HOLD[intent])-AITEST.aggro*.15):.05,stick=NEW&&!AIOFF.intent?.03:0;
+    const backTax=NEW&&!AIOFF.intent&&me.hp/me.maxHp>.4?.08:0;   // 血量还行时，后撤要明显更好才选，别一掉血就跑
+    const adj=k=>R[k].score+(k==='hold'?holdBias:0)+(k===PL.best?stick:0)-(k==='back'?backTax:0);
+    let best='hold',bs=adj('hold');
+    for(const k in R)if(k!=='hold'&&adj(k)>bs){bs=adj(k);best=k}
     if(!(best==='trade'&&PL.best==='trade'&&G.t-PL.bestAt<1.6))PL.bestAt=G.t;   // 连续选短换时沿用开始时间：打 0.7 秒、撤到 1.6 秒，再开下一轮
     PL.best=best;PL.until=G.t+.6;PL.next=G.t+(PL.slow>G.t?.9:.45);PL.kill=['fight','allin'].some(k=>R[k]&&R[k].fd&&!R[k].md)}}}
  const PL0=PLANS.get(me),plan0=SIM?me.force:(PL0&&PL0.until>G.t?PL0.best:null),simKill=!SIM&&!!PL0&&PL0.until>G.t&&PL0.kill;
@@ -253,7 +345,7 @@ function aiThink(me){const NEW=!me.legacy;
   if(me.kind==='duel'&&ready(1)&&z.d.t<.6&&seen&&d<850&&G.diff>0){castAt(1,foe.x,foe.y);return}
   if(z.d._ai){const p=clampPt(z.tx,z.ty);me.recall=0;if(z.need>speedOf(me)*z.d.t+10&&(me.kind==='blade'||(me.kind==='rage'&&me.e2<=0)))castAt(2,p.x,p.y);
    if(z.need>speedOf(me)*z.d.t+120&&G.diff===2&&hpP<.35)castSum(me,0,p.x,p.y);
-   me.intent={type:'move',x:p.x,y:p.y};me.wind=0;return}}}
+   me.intent={type:'move',x:p.x,y:p.y,dodge:true};me.wind=0;return}}}
  // 对面当着面钻进草：记住它在哪，别当它凭空消失。我占优就追进那片草（进了同一片草就互相看得见），不占优就交给下面的“别贴着草走”
  if(NEW&&!AIOFF.mem&&G.diff>0&&!seen&&foe.alive&&me.lastFoe&&G.t-me.lastFoe.t<5&&!atF&&!me.retreat&&!(me.recall>0)&&me.bush<0){
   const bi=nearBush(me.lastFoe.x,me.lastFoe.y,120);
@@ -285,7 +377,7 @@ function aiThink(me){const NEW=!me.legacy;
  let lvlEdge=0;if(NEW&&!AIOFF.lvl&&seen&&me.lvl===foe.lvl&&[1,2,5].includes(me.lvl)){const a=need(me.lvl)-me.xp,b=need(foe.lvl)-foe.xp;if(a<90&&b-a>40)lvlEdge=1;else if(b<90&&a-b>40)lvlEdge=-1}
  let burst=AD(me)*2*arF,fb=AD(foe)*2*arM,nR=0,nF=0;
  for(let i=0;i<4;i++){if(ready(i)){nR++;burst+=i===3?(me.kind==='garen'?garenR():me.kind==='bleed'?R5([125,250,375],me.ranks[3])*(1+.2*(foe.bleed?foe.bleed.s:0)):100*arF):(45+35*me.ranks[i]+AD(me)*.6)*arF}
-  if(fready(i)){nF++;fb+=(i===3?120:45+35*foe.ranks[i]+AD(foe)*.6)*arM}}
+  if(fready(i)){nF++;fb+=(i===3?(NEW&&!AIOFF.hero&&foe.kind==='garen'?(spellValue(foe,'GarenR','BaseDamage',foe.ranks[3])+R5([.25,.3,.35],foe.ranks[3])*(me.maxHp-me.hp))/arM:120):45+35*foe.ranks[i]+AD(foe)*.6)*arM}}   // 盖伦大招按已损生命算真实伤害，别当成固定 120
  if(me.sums[1]<=0)burst+=70+20*me.lvl;if(foe.sums[1]<=0)fb+=70+20*foe.lvl;
  if(NEW&&!AIOFF.trynR&&me.kind==='tryn'&&seen&&foe.alive&&ready(3)&&!(me.ud>0)&&d<fThreat+300){   // 蛮王：对面这一套能把我打死就提前开大（诺手闪现 R 这类斩杀要看对面能打出多少，不能等到血量很低才反应）
   const fSt=me.bleed?me.bleed.s:0,exec=foe.kind==='bleed'&&(fready(3)||foe.ult>0)?(R5([125,250,375],Math.max(1,foe.ranks[3]))+.75*bAD(foe))*(1+.2*fSt):0,reach=foe.kind==='bleed'?d<475+foe.r+(foe.sums[0]<=0?400:0):d<fThreat;
@@ -301,9 +393,12 @@ function aiThink(me){const NEW=!me.legacy;
   else if(!atF&&(laneSafe||(!G.ents.some(e=>e.alive&&e.type==='minion'&&e.team!==me.team&&dist(e,me)<1300)&&(!seen||d>900)))&&aiSpend(me)>=Math.min(1100,nextCost)&&(hpP<(NEW&&!AIOFF.recallT?.4:.75)||me.gold>=1800||minsAtEnT>=2)&&(!NEW||AIOFF.recallT||G.t-(me.lastRecallT||-999)>220||me.gold>=2400)&&(!NEW||AIOFF.wave||waveOK(me)))me.retreat='recall';   // 线推进塔或清干净再回家   // 钱够、兵线安全才回家买装备
   else if(!atF&&laneSafe&&me.maxMp&&me.mp<45&&hpP<.5)me.retreat='recall'}
  else if(killable&&hpP>.3&&d<700&&!atF)me.retreat=false;
- if(plan==='back'&&!me.retreat&&!killable){me.retreat='back';me.backT0=G.t}else if(plan==='fight'&&me.retreat==='back'&&hpP>.2)me.retreat=false;   // 预演说该退就退，说能打就别退
+ // 推塔模式：对面死了、我血量还行，就别回家，先拆塔
+ if(me.retreat==='recall'&&G.mode==='tower'&&!foe.alive&&hpP>.3&&enT.alive)me.retreat=false;
+ if(AITEST.noRecall&&me.retreat==='recall'&&!atF){me.retreat='back';me.backT0=G.t}   // 压测：不回城，只在塔后回血
+ if(plan==='back'&&!me.retreat&&!killable){if(!NEW||AIOFF.intent||hpP<.4){me.retreat='back';me.backT0=G.t}else me.disT=Math.max(me.disT||0,G.t+1.5)}   // 血量还行：只拉开 1.5 秒再回线上，不退到塔后等回满else if(plan==='fight'&&me.retreat==='back'&&hpP>.2)me.retreat=false;   // 预演说该退就退，说能打就别退
  if(me.retreat==='back'){
-  if((hpP<.2&&noPot)||(hpP<.45&&G.t-(me.backT0||G.t)>8)||(hpP<.35&&minsAtMyT===0&&(!seen||d>1000)))me.retreat='recall';   // 塔下等了 8 秒还没回上来，或者身边安全且血量很低，就回城
+  if(!AITEST.noRecall&&((hpP<.2&&noPot)||(hpP<.45&&G.t-(me.backT0||G.t)>8)||(hpP<.35&&minsAtMyT===0&&(!seen||d>1000))))me.retreat='recall';   // 塔下等了 8 秒还没回上来，或者身边安全且血量很低，就回城
   else if(!foe.alive||hpP>.6||(seen&&d>1300&&hpP>.45)||(!seen&&hpP>.45)||(seen&&fP<hpP-.05&&hpP>.3))me.retreat=false;
   else{
    if(d<450){
@@ -343,6 +438,9 @@ function aiThink(me){const NEW=!me.legacy;
   else if(me.kind==='sett'&&ready(2)&&me.lock<=0&&d<400+foe.r)settE();
   else if(me.kind==='bleed'&&ready(0)&&me.qHold<=0&&cast(0))me.spaceT=G.t+.75;
   me.counterT=G.t+1.5}
+ // 盖伦开 E 转圈时走出旋转范围（他转圈时不能普攻），除非我能杀或者正在梭哈
+ if(NEW&&!AIOFF.hero&&seen&&foe.kind==='garen'&&foe.ge>0&&d<GAREN.radius+foe.r+120&&!killable&&!allIn&&plan!=='fight'&&me.stun<=0&&(speedOf(me)>speedOf(foe)+15||d>GAREN.radius-40)){   // 预演明确说“打”就打；走不出去（他更快、我在圈中间）就别白挨，正常还手
+  const q=clampPt(me.x+(me.x-foe.x)/(d||1)*320,me.y+(me.y-foe.y)/(d||1)*320);me.intent={type:'move',x:q.x,y:q.y};me.wind=0;return}
  // 打不打：血量、技能冷却、兵线、等级、对方状态
  const nearE=G.ents.filter(e=>e.alive&&e.type==='minion'&&e.team!==me.team&&dist(e,me)<650).length,nearA=allyM.filter(e=>dist(e,me)<650).length;
  let fight;
@@ -376,8 +474,11 @@ function aiThink(me){const NEW=!me.legacy;
     if(foe.kind==='garen'&&G.t-(foe.gLastHit??-99)>5&&fP<.85&&d<atkRange(me)+foe.r+me.r+120)sc+=.15;   // 时不时 A 盖伦一下，打断被动回血
     if(me.kind==='tryn'&&me.fury<30&&!killable)sc-=.15;   // 蛮王先攒怒气再打
     if(me.kind==='iron'&&me.dr>1&&d<520)sc+=.25}}   // 铁男被动开着：贴上去持续烧
-  me.sc=sc;fight=seen&&d<D.aggro+(killable?300:0)&&sc>(me.fighting?-.12:(NEW&&!AIOFF.patient&&!killable&&!lastHitting&&!fKeyDown&&!(foe.stun>0)?.3:.14))&&(!foeSafe||canDive)}   // 补兵为主：对面没空档、我也没斩杀时，要明显占优才去换血
- if(plan==='fight')fight=seen&&d<1300&&(SIM||!foeSafe||canDive||simKill);   // 不越塔，除非预演能杀else if(plan==='hold'||plan==='back')fight=false;   // 预演的结论优先
+  if(NEW&&!AIOFF.intent&&intent==='allin')sc+=.15;
+  const patient=NEW&&!AIOFF.patient&&!killable&&!lastHitting&&!fKeyDown&&!(foe.stun>0),thr=patient?(AIOFF.intent?.3:(intent==='farm'?TN(me,'fightFarm'):intent==='pressure'?TN(me,'fightPress'):intent==='safe'?TN(me,'fightSafe'):INTENT_FIGHT[intent])-AITEST.aggro*.5):.14;
+  me.sc=sc;fight=seen&&d<D.aggro+(killable?300:0)&&sc>(me.fighting?-.12:thr)&&(!foeSafe||canDive)}   // 补兵为主：对面没空档、我也没斩杀时，要明显占优才去换血
+ if(plan==='fight')fight=seen&&d<1300&&(SIM||!foeSafe||canDive||simKill);   // 不越塔，除非预演能杀
+ else if(plan==='back')fight=false;   // 预演的结论优先；hold 交给下面的启发式判断
  // 兵堆硬门槛：冲过去光挨小兵就要掉三成以上血，又不在普攻范围，就不冲（预演里照常模拟）
  if(fight&&!SIM&&!inAAnow&&!simKill&&(minionTax>me.hp*.25||wall>=3))fight=false;
  // 短换：小技能都交完、短时间回不来，对面还有关键技能，就打完这一套先撤，等冷却回来再上
@@ -395,11 +496,13 @@ function aiThink(me){const NEW=!me.legacy;
    const ag=Math.atan2(foe.y-me.y,foe.x-me.x),fv=(foe.vx||0)*Math.cos(ag)+(foe.vy||0)*Math.sin(ag);   // 对面远离我的速度
    const close=speedOf(me)-Math.max(0,fv),tCatch=close>25?(d-reachNow+escapeRange(foe)*.8)/close:99;   // 对面还有位移/闪现能再拉开
    const tSafe=Math.max(0,dist(foe,enT)-enT.range-60)/Math.max(150,speedOf(foe));   // 对面跑进塔要多久
-   if(fv>60&&(tCatch>tSafe||tCatch>2.2))me.giveUpT=G.t+2.5;
+   const hunt=NEW&&!AIOFF.intent&&fP<.25&&hpP>fP+.15;   // 对面残血、我更健康：多追一会儿
+   if(fv>60&&(tCatch>tSafe+(hunt?.6:0)||tCatch>(hunt?TN(me,'huntT'):2.2)))me.giveUpT=G.t+2.5;
    if(!me.chase)me.chase={t:G.t,d};else if(G.t-me.chase.t>2){if(d>me.chase.d-90)me.giveUpT=G.t+2.5;me.chase={t:G.t,d}}
   }else me.chase=null;
   if(me.giveUpT>G.t&&d>reachNow&&!(foe.stun>0)&&!igniteKill)fight=false;
  }
+ if(NEW&&!AIOFF.intent&&!fight&&!me.retreat&&recallChase(me,foe,seen))fight=true;   // 打断回城
  me.fighting=fight;
  if(fight){me.intent={type:'attack',target:foe};
   if(use()){const inAA=d<atkRange(me)+foe.r+30,justHit=me.atkT>0&&me.wind<=0,sc=me.sc||0,ultOK=NEW&&!AIOFF.ultWait?(killable||hpP<.5||(sc>.4&&(fP<.75||fKeyDown||foe.stun>0)&&G.t-foe.lastHeroDmg<5)):null;   // 大招：能秒、自己危险、或已经换上血/对面技能交完才开，见面不直接交
@@ -493,6 +596,10 @@ function aiThink(me){const NEW=!me.legacy;
    const ag=Math.atan2(foe.y-me.y,foe.x-me.x)+me.sideS*Math.PI/2,q=clampPt(me.x+Math.cos(ag)*90,me.y+Math.sin(ag)*90);me.intent={type:'move',x:q.x,y:q.y}}
   if(me.kind==='bleed'&&G.diff>0&&me.spaceT>G.t&&d<290){me.intent={type:'move',x:me.x+(me.x-foe.x)/d*220,y:me.y+(me.y-foe.y)/d*220};me.wind=0} // 蓄力时退半步，让对方落在外圈
   return}
+ // 跟住残血：追不上也别放他在线上回城——保持一小段距离贴着走，不进对面塔；他一停下回城就会被上面的打断规则接上
+ if(NEW&&!AIOFF.intent&&seen&&foe.alive&&fP<.3&&hpP>.45&&hpP>fP+TN(me,'shadowGap')&&!me.retreat&&d<1400&&d>300){
+  const sd=TN(me,'shadowD'),q=clampPt(foe.x+(me.x-foe.x)/d*sd,foe.y+(me.y-foe.y)/d*sd);
+  if(Math.hypot(q.x-enT.x,q.y-enT.y)>enT.range+120){me.intent={type:'move',x:q.x,y:q.y};me.wind=0;return}}
  // 卡距离：站在对面技能射程边缘；占优时往前压，劣势或对面关键技能在手时往后退
  const ahead=(me.sc||0)>.2&&!fKeyUp,Rd=Math.min(900,ahead?Math.max(atkRange(foe)+foe.r+me.r+40,fThreat-120):fThreat+50);   // 封顶，免得为了躲突进连兵都不补
  const backPt=()=>{const ag=Math.atan2(me.y-foe.y,me.x-foe.x),q=clampPt(foe.x+Math.cos(ag)*(RdUse+40),foe.y+Math.sin(ag)*(RdUse+40)),lq=locate(q.x,q.y);
@@ -510,10 +617,13 @@ function aiThink(me){const NEW=!me.legacy;
   const wantBuy=hpP>.35&&aiSpend(me)>=Math.min(1100,nextCost),waveMine=mins.every(m=>dist(m,myT)<dist(m,enT));
   const atMyT=mins.some(m=>dist(m,myT)<myT.range+100);let push=!foe.alive||d>1900||atMyT||nearE>nearA+3||wantBuy;
   if(NEW&&((seen&&foe.recall>0)||(!seen&&foe.alive&&me.lastFoe&&G.t-me.lastFoe.t>6&&hpP>.5)))push=true;   // 对面回城或不在线上：把线推进塔
+  if(intent==='push'&&hpP>.3)push=true;
   if(ahead&&waveMine&&!atMyT&&!wantBuy)push=false;   // 占优且兵线在我方一侧：只补刀不推，把线冻住
   if(me.wind>0&&me.windT&&me.windT.type==='minion'&&me.windT.alive&&me.intent&&me.intent.target===me.windT)return;   // 补刀抬手中，别取消
   const safeMins=mins.filter(safeM),kl=lhPick(me,safeMins);
   if(kl){me.intent={type:'attack',target:kl};return}
+  // 推线时对面不在：有自家兵扛塔就拆塔（推塔模式里这就是赢法）
+  if(intent==='push'&&enT.alive&&minsAtEnT>=1&&enT.target!==me&&dist(me,enT)<enT.range+500&&(!seen||!foe.alive||d>1100)&&(G.mode==='tower'||!lhSoon(me,safeMins,1))){me.intent={type:'attack',target:enT};return}
   if(NEW&&!AIOFF.wave&&dist(me,myT)<myT.range+250){const pre=towerPrep(me,safeMins,myT);if(pre){me.intent={type:'attack',target:pre};return}}
   // 骗技能：状态好、自己有技能能反打时，隔几秒往前踩半步再退，诱导对面交位移
   if(NEW&&!AIOFF.bait&&riskOK&&hpP>.6&&fKeyUp>=1&&[0,1,2].some(i=>ready(i))&&d<fThreat+250){
@@ -525,7 +635,8 @@ function aiThink(me){const NEW=!me.legacy;
   // 补刀压制：占优时，对面去补的兵附近就是我的换血点
   if(ahead&&seen){const bait=G.ents.find(e=>e.alive&&e.type==='minion'&&e.team===me.team&&e.hp<AD(foe)*1.1&&dist(e,foe)<500);
    if(bait){const ag=Math.atan2(bait.y-foe.y,bait.x-foe.x),q=clampPt(foe.x+Math.cos(ag)*Math.min(Rd,myReach-20),foe.y+Math.sin(ag)*Math.min(Rd,myReach-20));me.intent={type:'move',x:q.x,y:q.y};me.wind=0;return}}
-  if(push){const soon=lhSoon(me,safeMins,1.2),pm=safeMins.filter(m=>m!==soon||safeMins.length===1);if(pm.length){pm.sort((a,b)=>b.hp-a.hp);   // 推线打血多的兵，残血兵留着自己补me.intent={type:'attack',target:pm[0]};
+  if(push){const soon=lhSoon(me,safeMins,1.2),pm=safeMins.filter(m=>m!==soon||safeMins.length===1);if(pm.length){pm.sort((a,b)=>b.hp-a.hp);   // 推线打血多的兵，残血兵留着自己补
+   me.intent={type:'attack',target:pm[0]};
    if(use()&&me.kind!=='sett'&&(!me.maxMp||me.mp>me.maxMp*.5)){const near=pm.filter(m=>dist(m,me)<(me.kind==='rage'?390:me.kind==='garen'?325:440)).length;if(near>=3)castAt(me.kind==='garen'?2:0,pm[0].x,pm[0].y)}return}}
   // A 兵：补不到刀时别干站着——普攻磨血量最低的安全小兵，把兵线清掉，也把下一刀的时机提前（冻线时除外）
   if(NEW&&!AIOFF.aminion&&!(ahead&&waveMine&&!atMyT&&!wantBuy)&&!lhSoon(me,safeMins,.9)){
