@@ -166,9 +166,11 @@ function renderSelection(){
  document.querySelectorAll('[data-hero]').forEach(b=>{b.classList.toggle('sel',b.dataset.hero===pick);b.setAttribute('aria-pressed',b.dataset.hero===pick);});
  $('pickOpponent').textContent=foePick==='rand'?'随机对手':HEROES[foePick].name;
 }
+const HERO_ORDER=['garen','duel','bleed','iron','rage','blade','sett','tryn','wm'];
+function heroKeys(){return [...HERO_ORDER.filter(k=>HEROES[k]),...Object.keys(HEROES).filter(k=>!HERO_ORDER.includes(k))];}
 function buildSelection(){
- $('heroRoster').innerHTML=Object.keys(HEROES).map(k=>`<button class="card" data-hero="${k}">${heroBadge(k)}<span><b>${HEROES[k].name}</b><small>${HERO_META[k].title}</small></span></button>`).join('');
- $('foeSelect').innerHTML='<option value="rand">随机对手</option>'+Object.keys(HEROES).map(k=>`<option value="${k}">${HEROES[k].name} · ${HERO_META[k].title}</option>`).join('');
+ $('heroRoster').innerHTML=heroKeys().map(k=>`<button class="card" data-hero="${k}">${heroBadge(k)}<span><b>${HEROES[k].name}</b><small>${HERO_META[k].title}</small></span></button>`).join('');
+ $('foeSelect').innerHTML='<option value="rand">随机对手</option>'+heroKeys().map(k=>`<option value="${k}">${HEROES[k].name} · ${HERO_META[k].title}</option>`).join('');
  $('foeSelect').onchange=e=>{foePick=e.target.value;renderSelection();};
  renderSelection();
 }
