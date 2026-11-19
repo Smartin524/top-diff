@@ -174,6 +174,17 @@ function aiThink(me) {
     simKill = !SIM && !!PL0 && PL0.until > G.t && PL0.kill;
   let allIn = false,
     plan = plan0;
+  // Fiora's ultimate only pays off if she stays to strike the vitals: no backing off mid-ult.
+  if (
+    me.kind === 'fiora' &&
+    me.vit?.ult &&
+    me.vit.sides.length &&
+    me.hp / me.maxHp > 0.2 &&
+    foe.alive &&
+    seen
+  ) {
+    plan = 'fight';
+  }
   if (plan === 'trade') {
     plan = G.t - (SIM ? me.planT0 || 0 : PL0 ? PL0.bestAt : G.t) < 0.7 ? 'fight' : 'back';
   }
@@ -489,7 +500,8 @@ function aiThink(me) {
   const killable =
       G.diff > 0 &&
       seen &&
-      (burst > foe.hp * 1.05 || simKill) &&
+      // Burst estimates ignore Tryndamere's Undying Rage; only trust a rollout kill while it is up.
+      ((burst > foe.hp * 1.05 && !cheatsDeath(foe)) || simKill) &&
       (inAAnow || minionTax < me.hp * 0.4 || simKill),
     danger = G.diff > 0 && seen && d < fThreat + 250 && fb + minionTax * 0.6 > me.hp;
   const nextCost = me.buildI < BL.length ? itemCost(me, BL[me.buildI]) : 1e9;

@@ -302,7 +302,11 @@ function modelFiora(team) {
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
 function aiComboFiora(me, foe, ctx) {
   const { d, ultOK, killable, sc, hpP, inAA, NEW, ready, cast, castAt } = ctx;
-  if (d < 520 && (ultOK ?? (killable || sc > 0.3 || hpP < 0.45))) {
+  // R: commit only to a kill, a clearly winning fight on a low target, or to heal when low —
+  // never into a Tryndamere whose Undying Rage is still up unless she needs the heal.
+  const fP = foe.hp / foe.maxHp;
+  const ultWorth = killable || hpP < 0.35 || (fP < 0.5 && sc > 0.4 && (ultOK ?? true));
+  if (d < 520 && ultWorth && (!cheatsDeath(foe) || hpP < 0.35)) {
     cast(3);
   }
   const v = me.vit;

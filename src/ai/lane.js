@@ -229,3 +229,9 @@ function levelEdge(me, foe) {
   } // 对面马上升：先往后让一步
   return 0;
 }
+
+// Can this hero not be killed right now? Tryndamere's Undying Rage (R) ready: any all-in has to
+// outlast its 5 seconds, so burst that "kills" him does not.
+function cheatsDeath(h) {
+  return h.kind === 'tryndamere' && h.ranks[3] > 0 && h.cds[3] <= 0 && !(h.ud > 0);
+}

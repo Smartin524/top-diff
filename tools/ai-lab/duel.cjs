@@ -9,7 +9,7 @@
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const os = require('os'),
   path = require('path');
-const HTML = path.join(__dirname, '../../dist/Top Diff.html');
+const HTML = process.env.DUEL_HTML || path.join(__dirname, '../../dist/Top Diff.html'); // DUEL_HTML: test another build
 
 function duel(engine, job) {
   let seed = job.seed >>> 0;
