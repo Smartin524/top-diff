@@ -226,6 +226,9 @@ function swordTransition(pose, rig) {
   const high = pose.name.startsWith('High_guard');
   const sheathed = pose.name === 'Sheathe_Idle' || pose.name === 'Sheathe_Run_Slow';
   if (!high && !sheathed) {
+    if (rig.drawn === false) {
+      rig.quickDraw = G.t; // attacking/casting/recalling straight from the sheath
+    }
     rig.drawn = true;
     rig.swordChange = null;
     return pose;
@@ -453,7 +456,7 @@ function orientAxeEdge(rig, wp) {
   edgeLocal.copy(rig.edge).applyQuaternion(torsoInverse);
   orientWeapon(wp.quaternion, weaponDir, basisZ.crossVectors(weaponDir, edgeLocal).clone());
 }
-function fitLowPolyWeapon(e, u, rig) {
+function placeLowPolyWeapon(e, u, rig) {
   const name = rig.key,
     wp = u.wp;
   weaponDir.copy(rig.directions[10]).applyQuaternion(torsoInverse).normalize();
@@ -525,4 +528,68 @@ function fitLowPolyWeapon(e, u, rig) {
   wp.position.copy(gripCentre).addScaledVector(weaponDir, -(right + left) * 0.5 * wp.scale.x);
   solveWeaponHand(u.aR, wp, right, 1);
   solveWeaponHand(u.aL, wp, left, -1);
+}
+
+function fitLowPolyWeapon(e, u, rig) {
+  placeLowPolyWeapon(e, u, rig);
+  // Aatrox drawing straight from the sheath: slide the sword from his back to his hands (0.2 s).
+  if (e.kind === 'aatrox' && rig.quickDraw != null && !SHEATH_POSES.has(rig.key)) {
+    const k = motionEase((G.t - rig.quickDraw) / 0.2);
+    if (k < 1) {
+      backGrip.set(-46, 262 - u.W, 26);
+      u.wp.position.lerpVectors(backGrip, u.wp.position, k);
+      orientWeapon(sheathQuat, weaponDir.set(-0.06, -0.86, -0.5).normalize(), limbAxis.set(-1, 0, 0));
+      u.wp.quaternion.copy(sheathQuat.slerp(u.wp.quaternion, k));
+      solveWeaponHand(u.aR, u.wp, 0, 1);
+    } else {
+      rig.quickDraw = null;
+    }
+  }
+  keepWeaponAboveFloor(e, u);
+}
+const SHEATH_POSES = new Set([
+  'High_guard',
+  'High_guard_run',
+  'Sheathe_Idle',
+  'Sheathe_Run_Slow',
+  'idle_in_Base',
+  'Sheathe'
+]);
+
+// Sampled clips sometimes push a weapon tip through the floor (the rig's feet are planted on a
+// shorter body). Swing the weapon up around its grip until the tip rests on the floor.
+const FLOOR_Y = 6;
+const floorTip = new THREE.Vector3(),
+  floorRoot = new THREE.Vector3(),
+  floorDir = new THREE.Vector3(),
+  floorNew = new THREE.Vector3(),
+  floorQ = new THREE.Quaternion(),
+  floorQm = new THREE.Quaternion(),
+  floorQup = new THREE.Quaternion();
+function keepWeaponAboveFloor(e, u) {
+  const wp = u.wp,
+    m = u.body.parent,
+    L = TRAIL_TIPS[e.kind];
+  if (!m || !L) {
+    return;
+  }
+  m.updateWorldMatrix(true, true);
+  m.worldToLocal(wp.localToWorld(floorTip.set(L, 0, 0)));
+  m.worldToLocal(wp.localToWorld(floorRoot.set(0, 0, 0)));
+  if (floorTip.y >= FLOOR_Y || floorRoot.y <= FLOOR_Y) {
+    return;
+  }
+  const len = floorTip.distanceTo(floorRoot);
+  floorDir.subVectors(floorTip, floorRoot).normalize();
+  const ny = (FLOOR_Y - floorRoot.y) / len,
+    flat = Math.hypot(floorDir.x, floorDir.z) || 1,
+    keep = Math.sqrt(Math.max(0, 1 - ny * ny));
+  floorNew.set((floorDir.x / flat) * keep, ny, (floorDir.z / flat) * keep);
+  // Rotation in model space, re-expressed in the weapon parent's (torso) space.
+  floorQ.setFromUnitVectors(floorDir, floorNew);
+  m.getWorldQuaternion(floorQm);
+  wp.parent.getWorldQuaternion(floorQup);
+  floorQ.premultiply(floorQm).multiply(floorQm.clone().invert());
+  floorQ.premultiply(floorQup.clone().invert()).multiply(floorQup);
+  wp.quaternion.premultiply(floorQ);
 }

@@ -666,10 +666,10 @@ function solveWeaponHand(arm, weapon, socket, side) {
 //   at     torso-space [x, z] of that floor point before adjustment (default [38, 0], in front)
 //   grip   point along the weapon the right hand holds (default 0, the hilt)
 const PLANT_RECALL = {
-  garen: {},
-  aatrox: {},
+  garen: { dir: [0.15, -1, 0.1] },
+  aatrox: { dir: [0.15, -1, 0.15] },
   // the slam lands at 1.1 s; planting then keeps the mace head from sinking below the floor
-  mordekaiser: { start: 1.1 },
+  mordekaiser: { start: 1.1, dir: [0.2, -1, 0.15] },
   // channel pose would hold the blade level through his chest: stand it on its tip instead
   renekton: { start: 0.6, dir: [0.25, -1, 0.3] },
   // the rapier stays point-down in front through the channel wind-up
