@@ -13,11 +13,12 @@ const HERO_AI_COMBO = {
   sett: aiComboSett
 };
 
-// Human reaction time: the AI sees a human player's position and velocity REACT seconds late,
+// Human reaction time: the AI sees a human player's position and velocity 0.15–0.2 s late,
 // so it cannot mirror every step instantly. Casts, HP and cooldowns are seen at once. Only for a
 // real player (AI-vs-AI tools and SIM rollouts are unaffected); positions are swapped in for the
 // duration of the think and always restored.
 const PERCEIVE = { hist: [] };
+const PERCEIVE_LAG = [0.15, 0.2]; // seconds
 function recordPlayerTrack() {
   const p = G.player;
   if (SIM || !p?.isPlayer) {
@@ -38,9 +39,11 @@ function aiThinkPerceiving(me) {
   if (SIM || !foe.isPlayer || !foe.alive || !hist.length) {
     return aiThink(me);
   }
+  // 0.15–0.2 s, a little different every think, like a quick human.
+  const lag = PERCEIVE_LAG[0] + Math.random() * (PERCEIVE_LAG[1] - PERCEIVE_LAG[0]);
   let seen = hist[0];
   for (const s of hist) {
-    if (s.t <= G.t - REACT) {
+    if (s.t <= G.t - lag) {
       seen = s;
     }
   }
