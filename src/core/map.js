@@ -302,14 +302,14 @@ const FS = [120, TOTAL - 120],
 
 const MIDS = (locate(981, 4539).s + locate(4318, 1105).s) / 2,
   BUSH = [MIDS - 950, MIDS, MIDS + 950];
-/* 吃鸡模式：10:00 以两座外塔正中（兵线拐角）为圆心亮起黄色光圈，之后每 75 秒缩一圈：先倒数 45 秒（地上标出下一圈），再用 30 秒收到下一圈。
+/* 缩圈模式：双方 3 级、1000 金币出门，1:30 以两座外塔正中（兵线拐角）为圆心亮起黄色光圈，之后每 45 秒缩一圈：先倒数 25 秒（地上标出下一圈），再用 20 秒收到下一圈。
    圈外每秒掉最大生命值的一定比例（真实伤害，护盾挡不住），越往后越疼；泉水里不掉。死在圈外算对面拿下一血。 */
 
 const STORM = {
-  start: 600,
-  warn: 30,
-  hold: 45,
-  shrink: 30,
+  start: 90,
+  warn: 15,
+  hold: 25,
+  shrink: 20,
   c: ptAt(MIDS, 0),
   r: [6200, 4400, 3000, 2000, 1250, 700, 320],
   dps: [0.03, 0.045, 0.06, 0.08, 0.1, 0.13, 0.16]
@@ -345,7 +345,7 @@ const stormD = (x, y) => Math.hypot(x - STORM.c.x, y - STORM.c.y);
 function stormTick(dt) {
   if (G.t >= STORM.start - STORM.warn && !G.stormWarned) {
     G.stormWarned = true;
-    say('30 秒后出现缩圈');
+    say(STORM.warn + ' 秒后出现缩圈');
   }
   const s = (G.storm = stormAt(G.t));
   if (!s) {

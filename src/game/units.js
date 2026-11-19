@@ -313,20 +313,22 @@ function newGame(playerKind = pick, opponentKind = foePick, matchMode = mode) {
   G.player = mkHero(playerKind, 0, true);
   G.ai = mkHero(opponentKind, 1, false);
   G.ents.push(G.towers[0], G.towers[1], G.inner[0], G.inner[1], G.player, G.ai);
-  if (matchMode === 'lv6') {
+  // 六级：6 级、2000 金币；缩圈：3 级、1000 金币；技能均已加好
+  const START = { lv6: { lvl: 6, gold: 2000 }, zone: { lvl: 3, gold: 1000 } }[matchMode];
+  if (START) {
     for (const h of [G.player, G.ai]) {
-      for (let l = 1; l <= 6; l++) {
+      for (let l = 1; l <= START.lvl; l++) {
         h.lvl = l;
         h.sp = 1;
         levelSkill(h, h.def.order[l - 1]);
       }
       h.sp = 0;
-      h.gold = 1500;
+      h.gold = START.gold;
       recalc(h);
       h.hp = h.maxHp;
       h.mp = h.maxMp;
     }
-  } // 六级模式：双方 6 级、技能已加好、带 1500 金币出门
+  }
 }
 
 const enemyHero = h => (h === G.player ? G.ai : G.player);

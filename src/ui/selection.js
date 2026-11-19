@@ -24,8 +24,24 @@ function renderSelection() {
   $('pickOpponent').textContent = foePick === 'rand' ? '随机对手' : HEROES[foePick].name;
 }
 
+// Roster order on the selection screen (grouped by region); unlisted heroes follow.
+const HERO_ORDER = [
+  'garen',
+  'fiora',
+  'darius',
+  'mordekaiser',
+  'renekton',
+  'aatrox',
+  'sett',
+  'tryndamere',
+  'jax'
+];
+const heroKeys = () => [
+  ...HERO_ORDER.filter(k => HEROES[k]),
+  ...Object.keys(HEROES).filter(k => !HERO_ORDER.includes(k))
+];
 function buildSelection() {
-  $('heroRoster').innerHTML = Object.keys(HEROES)
+  $('heroRoster').innerHTML = heroKeys()
     .map(
       k =>
         `<button class="card" data-hero="${k}">${heroBadge(k)}<span><b>${HEROES[k].name}</b><small>${HERO_META[k].title}</small></span></button>`
@@ -33,7 +49,7 @@ function buildSelection() {
     .join('');
   $('foeSelect').innerHTML =
     '<option value="rand">随机对手</option>' +
-    Object.keys(HEROES)
+    heroKeys()
       .map(k => `<option value="${k}">${HEROES[k].name} · ${HERO_META[k].title}</option>`)
       .join('');
   $('foeSelect').onchange = e => {

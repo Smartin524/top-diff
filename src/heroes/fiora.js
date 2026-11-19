@@ -301,7 +301,7 @@ function modelFiora(team) {
 
 // AI fight combo, run each think tick while fighting (ctx: locals from aiThink).
 function aiComboFiora(me, foe, ctx) {
-  const { d, ultOK, killable, sc, hpP, inAA, NEW, ready, cast, castAt } = ctx;
+  const { d, ultOK, killable, sc, hpP, inAA, ready, cast, castAt } = ctx;
   // R: commit only to a kill, a clearly winning fight on a low target, or to heal when low —
   // never into a Tryndamere whose Undying Rage is still up unless she needs the heal.
   const fP = foe.hp / foe.maxHp;
@@ -323,25 +323,30 @@ function aiComboFiora(me, foe, ctx) {
   if (inAA) {
     cast(2);
   }
-  if (
-    NEW &&
-    !AIOFF.hero &&
-    ready(1) &&
-    d < 600 &&
-    ((foe.wind > 0 &&
-      foe.windT === me &&
-      (foe.gq > 0 || foe.wBuff > 0 || foe.jw > 0 || foe.critA || foe.sq > 0)) ||
-      (foe.dash && d < 420) ||
-      (foe.ce > 0 && foe.ce < 0.35 && d < 430) ||
-      (foe.kind === 'darius' && foe.qHold > 0 && foe.qHold < 0.35 && d < 480))
-  ) {
+  // W (Riposte) is saved for what is worth parrying; plain dashes and pokes are walked around.
+  if (ready(1) && G.diff > 0 && fioraParryWorth(me, foe, d)) {
     cast(1, 0.05);
-  } // 剑姬：看到对面关键技能出手就格挡
-  if (
-    d < 700 &&
-    ((foe.wind > 0 && foe.windT === me && foe.wBuff > 0) || (foe.lock > 0 && d < 500)) &&
-    G.diff > 0
-  ) {
-    cast(1, 0.1);
   }
+}
+
+// Worth a Riposte: an empowered auto about to land on her, Jax's Counter Strike about to stun,
+// Darius's Q blade about to land — or anything at all once she is low.
+function fioraParryWorth(me, foe, d) {
+  const hitting = foe.wind > 0 && foe.windT === me;
+  if (hitting && (foe.gq > 0 || foe.wBuff > 0 || foe.jw > 0 || foe.critA || foe.sq > 0)) {
+    return true;
+  }
+  if (foe.kind === 'jax' && foe.ce > 0 && foe.ce < 0.35 && d < 430) {
+    return true;
+  }
+  if (foe.kind === 'darius' && foe.qHold > 0 && foe.qHold < 0.35 && d < 480) {
+    return true;
+  }
+  return me.hp / me.maxHp < 0.35 && (hitting || (foe.lock > 0 && d < 500));
+}
+// Is an incoming ground telegraph worth a Riposte? Skill shots with a CC / bonus sweet spot
+// (Aatrox Q knock-up, Sett W true-damage centre) are; plain pokes are dodged on foot unless she is low.
+function fioraParryZone(me, zone) {
+  const t = zone.d;
+  return !!(t.s0 || t.sr || t.core) || me.hp / me.maxHp < 0.35;
 }

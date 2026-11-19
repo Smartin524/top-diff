@@ -20,7 +20,7 @@ while (jobs.length < N)
       mode = LAB_MODES[(i + Math.floor(jobs.length / 162)) % LAB_MODES.length];
     if (ONLY && !ONLY.includes(a) && !ONLY.includes(b)) continue;
     const seed = (424242 + id * 7919) >>> 0,
-      cap = mode === 'zone' ? 1300 : 900;
+      cap = mode === 'zone' ? 700 : 900;
     jobs.push(
       { id: id++, a, b, mode, seed, cap, tune0: A, tune1: B, cand: 0 },
       { id: id++, a, b, mode, seed, cap, tune0: B, tune1: A, cand: 1 }

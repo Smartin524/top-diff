@@ -241,7 +241,7 @@ function aiThink(me) {
       castAt(2, a.x, a.y);
     } else if (me.kind === 'fiora') {
       castAt(0, a.x, a.y);
-      if (d < 400) {
+      if (d < 400 && fioraParryWorth(me, foe, d)) {
         cast(1);
       }
     } else if (me.kind === 'darius') {
@@ -296,7 +296,15 @@ function aiThink(me) {
     const z = aiZone(me);
     if (z) {
       z.d._ai = true;
-      if (me.kind === 'fiora' && ready(1) && z.d.t < 0.6 && seen && d < 850 && G.diff > 0) {
+      if (
+        me.kind === 'fiora' &&
+        ready(1) &&
+        z.d.t < 0.6 &&
+        seen &&
+        d < 850 &&
+        G.diff > 0 &&
+        fioraParryZone(me, z)
+      ) {
         castAt(1, foe.x, foe.y);
         return;
       }
@@ -426,11 +434,13 @@ function aiThink(me) {
     !AIOFF.notouch &&
     seen &&
     foe.alive &&
-    ((foe.ce > 0 && d < 560) ||
+    // Backing off only helps before contact; once they are on top of us, trading back beats
+    // eating free damage (Jax E still blocks autos, Garen W only reduces damage).
+    ((foe.ce > 0 && d < 560 && d > 230) ||
       foe.parry > 0 ||
       foe.ud > 0.6 ||
-      (foe.shield || 0) > foe.maxHp * 0.15 ||
-      foe.gwGuard > 1);
+      ((foe.shield || 0) > foe.maxHp * 0.15 && d > 230) ||
+      (foe.gwGuard > 1 && d > 230));
   // 抢级：同级时看双方经验条，谁会先到 2/3/6 级（1 我先，-1 对面先）
   let lvlEdge = 0;
   if (NEW && !AIOFF.lvl && seen && me.lvl === foe.lvl && [1, 2, 5].includes(me.lvl)) {
@@ -683,7 +693,7 @@ function aiThink(me) {
   if (engaged && !me.retreat) {
     if (me.kind === 'jax' && me.ce <= 0) {
       cast(2);
-    } else if (me.kind === 'fiora' && ready(1)) {
+    } else if (me.kind === 'fiora' && ready(1) && fioraParryWorth(me, foe, d)) {
       cast(1, 0.05);
     } else if (me.kind === 'renekton' && ready(1) && d < atkRange(me) + foe.r + 40) {
       cast(1);
@@ -712,13 +722,18 @@ function aiThink(me) {
     !allIn &&
     plan !== 'fight' &&
     me.stun <= 0 &&
-    (speedOf(me) > speedOf(foe) + 15 || d > GAREN.radius - 40)
+    (speedOf(me) > speedOf(foe) + 15 || d > GAREN.radius - 40) &&
+    // still inside the spin after 0.6 s of running: he is keeping up, so fight back instead
+    G.t - (me.spinFleeT ??= G.t) < 0.6
   ) {
     // 预演明确说“打”就打；走不出去（他更快、我在圈中间）就别白挨，正常还手
     const q = clampPt(me.x + ((me.x - foe.x) / (d || 1)) * 320, me.y + ((me.y - foe.y) / (d || 1)) * 320);
     me.intent = { type: 'move', x: q.x, y: q.y };
     me.wind = 0;
     return;
+  }
+  if (!(foe.ge > 0)) {
+    me.spinFleeT = undefined;
   }
   // 打不打：血量、技能冷却、兵线、等级、对方状态
   const nearE = G.ents.filter(
@@ -907,7 +922,11 @@ function aiThink(me) {
     !(me.kind === 'aatrox' && me.qN > 0) &&
     SHORT_TRADE.has(me.kind) &&
     !(me.qHold > 0) &&
-    !(me.ce > 0)
+    !(me.ce > 0) &&
+    // only step out if we can actually get away; a faster or chasing opponent (Garen Q/E)
+    // just gets free hits on our back
+    speedOf(foe) <= speedOf(me) + 10 &&
+    !(foe.ge > 0 || foe.gq > 0)
   ) {
     me.disT = G.t + 1.8;
   }
@@ -988,10 +1007,8 @@ function aiThink(me) {
         ultOK =
           NEW && !AIOFF.ultWait
             ? killable ||
-              (!nearOwnTower(foe) &&
-                (hpP < 0.5 ||
-                  (sc > 0.4 && (fP < 0.75 || fKeyDown || foe.stun > 0) && G.t - foe.lastHeroDmg < 5)))
-            : null; // 大招：能秒、自己危险、或已经换上血/对面技能交完才开，见面不直接交；对面在自家塔边只为击杀开
+              (!nearOwnTower(foe) && (hpP < 0.5 || (sc > 0.4 && fP < 0.65 && G.t - foe.lastHeroDmg < 5)))
+            : null; // 大招：能秒、自己危险、或换血占优且对面已掉到 65% 以下才开（被晕住/交了技能不再单独算）；对面在自家塔边只为击杀开
       if ((killable || fP < 0.35 || allIn) && d < 600 + foe.r) {
         castSum(me, 1);
       }
@@ -1093,9 +1110,12 @@ function aiThink(me) {
       me.vit.sides.length &&
       me.lock <= 0 &&
       !me.dash &&
-      d < 560
+      d < 560 &&
+      // only in the gap between autos: never cancel a swing that is about to land
+      me.wind <= 0 &&
+      me.atkT > 0.15
     ) {
-      // 绕到要害一侧
+      // 绕到要害一侧（要害在背面、要绕大半圈时就不绕了，直接打）
       const a = Math.atan2(me.y - foe.y, me.x - foe.x);
       let bs = 0,
         bd = 9;
@@ -1107,12 +1127,11 @@ function aiThink(me) {
           bs = sd;
         }
       }
-      if (bd > 0.7) {
+      if (bd > 0.7 && bd < 2.2) {
         const R = atkRange(me) + foe.r - 10,
           an = (bs * Math.PI) / 2,
           q = clampPt(foe.x + Math.cos(an) * R, foe.y + Math.sin(an) * R);
         me.intent = { type: 'move', x: q.x, y: q.y };
-        me.wind = 0;
       }
     }
     if (

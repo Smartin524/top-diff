@@ -112,6 +112,36 @@ function realmRender(t) {
   V.realmRing.material.opacity = R ? 0.75 + 0.25 * pulse : 0.6;
 }
 
+// Bright edge for ground telegraphs (pts: [x, z] in the telegraph's local frame). WebGL lines are
+// always 1 px, so the edge is a chain of thin flat strips instead.
+const teleEdge = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function teleOutline(parent, pts, color, closed = true, width = 9) {
+  const mat = basic(color, 0.95),
+    list = closed ? pts.concat([pts[0]]) : pts;
+  for (let i = 0; i < list.length - 1; i++) {
+    const [x0, z0] = list[i],
+      [x1, z1] = list[i + 1],
+      len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 0.01) {
+      continue;
+    }
+    const m = new THREE.Mesh(teleEdge, mat);
+    m.scale.set(len + width * 0.5, 1, width);
+    m.position.set((x0 + x1) / 2, 3, (z0 + z1) / 2);
+    m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+    parent.add(m);
+  }
+}
+// Points of an arc (a cone's outline when wedge is true: centre -> arc -> centre).
+function teleArc(cx, cz, r, a0, a1, wedge = false) {
+  const pts = wedge ? [[cx, cz]] : [];
+  for (let i = 0; i <= 32; i++) {
+    const a = a0 + ((a1 - a0) * i) / 32;
+    pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+  }
+  return pts;
+}
+
 function render(dt) {
   if (V.envAnim) {
     V.envAnim(dt);
@@ -240,8 +270,28 @@ function render(dt) {
           }
         } else if (d.shape === 'rect') {
           d._a = P(flat(new THREE.PlaneGeometry(d.len, d.w)), basic(col, 0.2), d.len / 2, 0, 0, d._m);
+          teleOutline(
+            d._m,
+            [
+              [0, -d.w / 2],
+              [d.len, -d.w / 2],
+              [d.len, d.w / 2],
+              [0, d.w / 2]
+            ],
+            col
+          );
           if (d.s0) {
             P(flat(new THREE.PlaneGeometry(d.len - d.s0, d.w)), sw, (d.len + d.s0) / 2, 1, 0, d._m);
+            teleOutline(
+              d._m,
+              [
+                [d.s0, -d.w / 2],
+                [d.len, -d.w / 2],
+                [d.len, d.w / 2],
+                [d.s0, d.w / 2]
+              ],
+              0xffe37a
+            );
           }
         } else if (d.shape === 'cone') {
           d._a = P(
@@ -253,9 +303,13 @@ function render(dt) {
             d._m
           );
           P(flat(new THREE.RingGeometry(d.s0, d.r, 24, 1, -d.half, d.half * 2)), sw, 0, 1, 0, d._m);
+          teleOutline(d._m, teleArc(0, 0, d.r, -d.half, d.half, true), col);
+          teleOutline(d._m, teleArc(0, 0, d.s0, -d.half, d.half), 0xffe37a, false);
         } else {
           d._a = P(flat(new THREE.CircleGeometry(d.r, 40)), basic(col, 0.2), d.ox, 0, 0, d._m);
           P(flat(new THREE.CircleGeometry(d.sr, 28)), sw, d.ox, 1, 0, d._m);
+          teleOutline(d._m, teleArc(d.ox, 0, d.r, -Math.PI, Math.PI), col);
+          teleOutline(d._m, teleArc(d.ox, 0, d.sr, -Math.PI, Math.PI), 0xffe37a);
         }
       } else {
         d._a = P(flat(new THREE.RingGeometry(d.inner, d.r, 64)), basic(col, 0.2), 0, 0, 0, d._m);
@@ -268,7 +322,8 @@ function render(dt) {
     d._m.position.set(d.x, 8, d.y);
     {
       const pr = 1 - d.t / d.total;
-      d._a.material.opacity = (d.vivid ? 0.3 : 0.15) + 0.4 * pr;
+      // Skill-shot shapes start clearly visible and darken as the hit approaches.
+      d._a.material.opacity = (d.vivid || d.shape ? 0.3 : 0.15) + 0.4 * pr;
       if (d._p) {
         const k = Math.max(0.02, pr);
         d._p.scale.set(k, 1, k);

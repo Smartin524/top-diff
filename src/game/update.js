@@ -547,6 +547,7 @@ function update(dt) {
     e.seen =
       e.type === 'tower' ||
       e.reveal > 0 ||
+      !!e.ignite || // 被点燃时全程可见（包括在草里）
       G.ents.some(
         o =>
           o.alive &&

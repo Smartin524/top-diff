@@ -9,7 +9,7 @@
 
 const CLOG = { on: false, lines: [], prev: null, trade: null, nextSnap: 60, ended: false };
 const CLOG_INTENT = { safe: '稳住', farm: '补刀', pressure: '压制', allin: '击杀', push: '推线' };
-const CLOG_MODE = { std: '经典', tower: '推塔', lv6: '六级', zone: '吃鸡' };
+const CLOG_MODE = { std: '经典', tower: '推塔', lv6: '六级', zone: '缩圈' };
 const CLOG_BUILD = '__BUILD__'; // replaced by build.mjs with date + commit
 
 const clogTime = t => {

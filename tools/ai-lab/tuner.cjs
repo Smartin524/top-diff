@@ -91,7 +91,7 @@ function mutate(base, tried) {
   return null;
 }
 
-// 81 种对阵 × 候选执两边，按场数补齐；模式：经典为主，混一些六级和吃鸡
+// 81 种对阵 × 候选执两边，按场数补齐；模式：经典为主，混一些六级和缩圈
 function makeJobs(base, cand, total, seed0) {
   const jobs = [];
   let id = 0;
@@ -102,7 +102,7 @@ function makeJobs(base, cand, total, seed0) {
         k = Math.floor(jobs.length / 162),
         mode = LAB_MODES[(i + k) % LAB_MODES.length];
       const seed = (seed0 + id * 7919) >>> 0,
-        cap = mode === 'zone' ? 1300 : 900;
+        cap = mode === 'zone' ? 700 : 900;
       jobs.push({ id: id++, a, b, mode, seed, cap, tune0: cand, tune1: base, cand: 0 });
       jobs.push({ id: id++, a, b, mode, seed, cap, tune0: base, tune1: cand, cand: 1 });
     }
