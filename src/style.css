@@ -1343,6 +1343,7 @@ h2 {
   grid-template-columns: repeat(auto-fill, 56px);
   gap: 2px 3px;
   justify-content: start;
+  align-items: start;
 }
 #shopList .item-card {
   padding: 2px 1px;
@@ -1362,9 +1363,11 @@ h2 {
 #shopList .item-card b {
   font-size: 10px;
   max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  /* long names wrap onto a second line instead of being cut off */
+  white-space: normal;
+  word-break: break-all;
+  text-align: center;
+  line-height: 1.1;
 }
 #shopList .item-price {
   font-size: 9.5px;
