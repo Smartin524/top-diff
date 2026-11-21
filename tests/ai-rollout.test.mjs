@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
 function createLane() {
- const context = vm.createContext({assert, performance, recordHeroCast() {}});
- for (const file of ['game', 'ai', 'ui']) {
-  const src = readFileSync(new URL('../src/' + file + '.js', import.meta.url), 'utf8');
-  vm.runInContext(src, context, {filename: file + '.js'});
- }
- const run = code => vm.runInContext(code, context);
- run(`
-  pick='garen'; foePick='rage'; mode='lv6'; newGame();
+  const context = vm.createContext({ assert, performance, recordHeroCast() {} });
+  // Load the simulation, AI and UI scripts in index.html order (no renderer, input or entry point).
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const files = [...html.matchAll(/<script src="(src\/[^"]+)"><\/script>/g)]
+    .map(m => m[1])
+    .filter(f => /^src\/(core|data|game|heroes|ai|ui)\//.test(f) && f !== 'src/ui/input.js');
+  for (const file of files) {
+    const src = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    vm.runInContext(src, context, { filename: file });
+  }
+  const run = code => vm.runInContext(code, context);
+  run(`
+  pick='garen'; foePick='renekton'; mode='lv6'; newGame();
   Object.assign(G.player, {x:1200, y:2600});
   Object.assign(G.ai, {x:1210, y:2750});
   castGaren(G.player, 2, 0, G.player.ranks[2]);
@@ -29,12 +34,12 @@ function createLane() {
   const modes=planOptions(G.ai,G.player);
   const batch={start:snapshotMatch(),seed:1829,steps:36,modern:true};
  `);
- return run;
+  return run;
 }
 
 test('each candidate rolls back warnings, floating damage text, and Garen spin hits', () => {
- const run = createLane();
- run(`
+  const run = createLane();
+  run(`
   const originalRandom = Math.random;
   const originalEntities = G.ents;
   const originalTexts = G.texts;
@@ -60,8 +65,8 @@ test('each candidate rolls back warnings, floating damage text, and Garen spin h
 });
 
 test('candidates share a position, horizon and seed across live frames', () => {
- const run = createLane();
- run(`
+  const run = createLane();
+  run(`
   function scores(order) {
    return Object.fromEntries(order.map(mode => [mode,evaluatePlan(G.ai,mode,batch)]));
   }
@@ -82,8 +87,8 @@ test('candidates share a position, horizon and seed across live frames', () => {
 });
 
 test('a throwing delayed callback still restores live input, RNG and simulation flag', () => {
- const run = createLane();
- run(`
+  const run = createLane();
+  run(`
   warning.fn=()=>{throw new Error('test interruption')};
   batch.start=snapshotMatch();
   const originalRandom=Math.random;

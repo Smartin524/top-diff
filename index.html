@@ -15,6 +15,7 @@
   <div id="opts"><button id="setBtn" title="设置"><svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M11.3 1.5l.4 2.2c.6.2 1.1.5 1.6.9l2.1-.8 1.3 2.3-1.7 1.4c.1.6.1 1.2 0 1.8l1.7 1.4-1.3 2.3-2.1-.8c-.5.4-1 .7-1.6.9l-.4 2.2H8.7l-.4-2.2c-.6-.2-1.1-.5-1.6-.9l-2.1.8-1.3-2.3 1.7-1.4a5.6 5.6 0 0 1 0-1.8L3.3 6.1l1.3-2.3 2.1.8c.5-.4 1-.7 1.6-.9l.4-2.2zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>设置</button><button id="pauseBtn" title="暂停（Esc）"><svg viewBox="0 0 20 20" width="13" height="13"><path fill="currentColor" d="M5 3h3.5v14H5zM11.5 3H15v14h-3.5z"/></svg></button></div>
   <div id="setPanel" class="hidden">
     <div class="sp-row"><span>音效</span><button id="sndBtn" class="tog"></button></div>
+    <div class="sp-row"><span>音乐</span><button id="musicBtn" class="tog"></button></div>
     <div class="sp-row"><span>音量</span><label id="volL"><input type="range" id="vol" min="0" max="100" step="5"><span id="volV"></span></label></div>
     <div class="sp-row"><span>画质</span><button id="qBtn" class="tog"></button></div>
     <div class="sp-row"><span>补刀提示</span><button id="lhBtn" class="tog"></button></div>
@@ -22,7 +23,7 @@
     <div class="sp-sep"></div>
     <button id="keysBtn" class="sp-link">按键说明</button>
   </div>
-  <div id="pauseM" class="hidden"><div class="pm-box"><h3>已暂停</h3><button id="pmResume" class="go">继续</button><button id="pmRestart">重新开始</button><button id="pmMenu">返回选人</button><small>Esc 继续游戏</small></div></div>
+  <div id="pauseM" class="hidden"><div class="pm-box"><h3>已暂停</h3><button id="pmResume" class="go">继续</button><button id="pmRestart">重新开始</button><button id="pmMenu">返回选人</button><button id="pmCopyLog">复制战斗日志</button><small>Esc 继续游戏</small></div></div>
   <div id="keys" class="hidden">
     <kbd>右键</kbd> 移动 / 攻击（左键也可以）<br>
     <kbd>Q W E R</kbd> 技能，朝鼠标方向<br>
@@ -40,11 +41,11 @@
     <div id="stats" class="box"></div>
     <div class="box" id="mid">
       <div class="pw"><canvas id="port" width="128" height="128"></canvas><div id="plvl">1</div></div>
+      <div class="xpv" title="经验"><i id="xpFill"></i></div>
       <div class="col">
         <div id="skills"></div>
         <div class="bar hp"><i id="hpLag"></i><i id="hpFill"></i><span id="hpTxt"></span></div>
         <div class="bar res"><i id="resFill"></i><span id="resTxt"></span></div>
-        <div class="bar xp"><i id="xpFill"></i></div>
       </div>
     </div>
     <div class="box"><div id="inv"></div><div id="goldRow"><span id="gold">500</span><button id="shopBtn">商店</button></div></div>
@@ -60,24 +61,65 @@
  <header class="draft-top"><h1>Top Diff</h1><p>选个英雄，来一局</p></header>
  <div class="cards" id="heroRoster"></div>
  <div class="draft-details"><div class="pick-heading"><h2 id="pickName"></h2><span id="pickTitle"></span><p id="pickRole"></p></div><div id="pickSkills"></div><p id="pickPassive"></p><div class="draft-build"><span>推荐</span><div id="pickBuild"></div></div></div>
- <footer class="draft-footer"><div class="draft-options"><label>对手 <select id="foeSelect"></select></label><button data-mode="std" class="sel" title="一血 / 一塔 / 100 刀，先达成者胜">经典</button><button data-mode="tower" title="推掉对面外塔获胜">推塔</button><button data-mode="lv6" title="双方 6 级、技能已加好、带 1500 金币出门">六级</button><button data-mode="zone" title="经典规则；10:00 起出现黄圈并逐步缩小，圈外持续掉血">吃鸡</button></div><span id="pickOpponent"></span><button class="go" id="startBtn">开战</button></footer>
+ <footer class="draft-footer"><div class="draft-options"><label>对手 <select id="foeSelect"></select></label><button data-mode="std" class="sel" title="一血 / 一塔 / 100 刀，先达成者胜">经典</button><button data-mode="tower" title="推掉对面外塔获胜">推塔</button><button data-mode="lv6" title="双方 6 级、技能已加好、带 1500 金币出门">六级</button><button data-mode="zone" title="经典规则；双方 3 级、1000 金币开局，1:30 起出现黄圈并逐步缩小，圈外持续掉血">缩圈</button><button id="hardBtn" class="hard" aria-pressed="false" title="电脑开局免费多一件中间件，6 级免费获得第一件大装备">困难</button></div><span id="pickOpponent"></span><button class="go" id="startBtn">开战</button></footer>
  </section></div>
+  <div id="tabBoard" class="hidden" aria-live="off"></div>
   <div id="end" class="overlay hidden">
     <h2 id="endTitle"></h2>
     <p class="sub" id="endStats"></p>
     <button class="go" id="againBtn">再来一局</button>
     <button id="changeHeroBtn">换英雄</button>
+    <button id="copyLogBtn">复制战斗日志</button>
   </div>
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="src/game.js"></script>
-<script src="src/ai.js"></script>
-<script src="src/pose-samples.js"></script>
-<script src="src/lowpoly-motion.js"></script>
-<script src="src/render.js"></script>
-<script src="src/ui.js"></script>
-<script src="src/input.js"></script>
+<script src="src/core/util.js"></script>
+<script src="src/core/map.js"></script>
+<script src="src/data/rules.js"></script>
+<script src="src/data/heroes.js"></script>
+<script src="src/data/items.js"></script>
+<script src="src/game/equipment.js"></script>
+<script src="src/game/units.js"></script>
+<script src="src/game/audio.js"></script>
+<script src="src/game/feedback.js"></script>
+<script src="src/game/combat.js"></script>
+<script src="src/heroes/renekton.js"></script>
+<script src="src/heroes/darius.js"></script>
+<script src="src/heroes/aatrox.js"></script>
+<script src="src/heroes/mordekaiser.js"></script>
+<script src="src/heroes/jax.js"></script>
+<script src="src/heroes/fiora.js"></script>
+<script src="src/heroes/tryndamere.js"></script>
+<script src="src/heroes/garen.js"></script>
+<script src="src/heroes/sett.js"></script>
+<script src="src/game/actions.js"></script>
+<script src="src/game/update.js"></script>
+<script src="src/game/combatlog.js"></script>
+<script src="src/ai/config.js"></script>
+<script src="src/ai/shop.js"></script>
+<script src="src/ai/rollout.js"></script>
+<script src="src/ai/lane.js"></script>
+<script src="src/ai/positioning.js"></script>
+<script src="src/ai/lasthit.js"></script>
+<script src="src/ai/think.js"></script>
+<script src="src/render/pose-samples.js"></script>
+<script src="src/render/lowpoly-motion.js"></script>
+<script src="src/render/core.js"></script>
+<script src="src/render/models.js"></script>
+<script src="src/render/environment.js"></script>
+<script src="src/render/scene.js"></script>
+<script src="src/render/effects.js"></script>
+<script src="src/render/motion.js"></script>
+<script src="src/render/entities.js"></script>
+<script src="src/render/frame.js"></script>
+<script src="src/ui/icons.js"></script>
+<script src="src/ui/selection.js"></script>
+<script src="src/ui/hud.js"></script>
+<script src="src/ui/shop.js"></script>
+<script src="src/ui/menus.js"></script>
+<script src="src/ui/input.js"></script>
 <script src="src/main.js"></script>
+<div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

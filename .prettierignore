@@ -1,0 +1,7 @@
+vendor/
+dist/
+src/pose-samples.js
+index.html
+*.md
+node_modules/
+package-lock.json

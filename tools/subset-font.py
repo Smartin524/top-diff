@@ -12,7 +12,7 @@ from pathlib import Path
 from fontTools import subset
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = [ROOT / 'index.html', *sorted((ROOT / 'src').glob('*.js')), *sorted((ROOT / 'src').glob('*.css'))]
+SOURCES = [ROOT / 'index.html', *sorted((ROOT / 'src').rglob('*.js')), *sorted((ROOT / 'src').rglob('*.css'))]
 FULL = ROOT / 'vendor' / 'zcool.woff2'
 OUT = ROOT / 'vendor' / 'zcool-subset.woff2'
 LIST = ROOT / 'vendor' / 'zcool-subset.txt'
