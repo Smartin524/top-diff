@@ -173,6 +173,7 @@ button.go {
   display: flex;
   gap: 5px;
   align-items: flex-end;
+  margin-bottom: 6px; /* room for the rank pips hanging below the icons */
 }
 .sk {
   position: relative;

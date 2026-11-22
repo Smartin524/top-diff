@@ -233,8 +233,9 @@ function sellShopItem() {
 
 function renderShop() {
   const p = G.player,
+    // Gold is left out: passive income ticks it several times a second, and rebuilding the list
+    // that often made hovered cards flicker. Gold-only changes are patched in place below.
     stamp = JSON.stringify([
-      Math.floor(p.gold),
       p.items,
       p.potions,
       p.alive,
@@ -247,9 +248,15 @@ function renderShop() {
       V.shopMsg
     ]);
   if (stamp === V.shopStamp) {
+    const gold = Math.floor(p.gold);
+    if (gold !== V.shopGold) {
+      V.shopGold = gold;
+      shopGoldPatch(p);
+    }
     return;
   }
   V.shopStamp = stamp;
+  V.shopGold = Math.floor(p.gold);
   $('shopGold').textContent = Math.floor(p.gold) + ' 金币';
   document.querySelectorAll('#shopTabs button').forEach(b => {
     const on = b.dataset.view === V.shopView;
@@ -331,4 +338,21 @@ function tryBuy(id) {
     sfx('no');
   }
   renderShop();
+}
+
+// Gold changed but nothing else: update what depends on gold without rebuilding the DOM.
+function shopGoldPatch(p) {
+  $('shopGold').textContent = Math.floor(p.gold) + ' 金币';
+  document.querySelectorAll('#shopList [data-item]').forEach(b => {
+    const id = b.dataset.item,
+      it = ITEMS[id],
+      why = canBuy(p, id);
+    b.classList.toggle('unavailable', !!why);
+    b.title = `${it.name} · ${it.txt}${why ? ' · ' + why : ''}`;
+  });
+  if (ITEMS[V.sel]) {
+    const why = canBuy(p, V.sel);
+    $('shopBuy').disabled = !!why;
+    $('shopNote').textContent = V.shopMsg || why || '可购买';
+  }
 }
