@@ -763,8 +763,8 @@ function drawOverlay() {
   c.arc(X(POCKET[0].x), Y(POCKET[0].y), POCKET[0].r * k, 0, 7);
   c.fill();
   c.fillStyle = '#4fae54';
-  for (const bs of BUSH) {
-    const q = ptAt(bs, HW - 120);
+  for (let i = 0; i < BUSH_ZONES.length; i++) {
+    const q = bushSpot(i);
     c.beginPath();
     c.arc(X(q.x), Y(q.y), 4, 0, 7);
     c.fill();

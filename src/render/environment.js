@@ -311,14 +311,20 @@ function buildEnv() {
   env.add(trunk, L1, L2, L3);
   // 草丛（可藏身）：颜色有深浅
   V.bushMat = [];
-  BUSH.forEach(bs => {
+  BUSH_ZONES.forEach(z => {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
     V.bushMat.push(mat);
     const cnt = 190,
-      im = new THREE.InstancedMesh(new THREE.ConeGeometry(26, 150, 4), mat, cnt);
+      im = new THREE.InstancedMesh(new THREE.ConeGeometry(26, 150, 4), mat, cnt),
+      c = Math.cos(z.ang),
+      sn = Math.sin(z.ang);
     for (let i = 0; i < cnt; i++) {
-      const p = ptAt(bs + rnd(-280, 280), rnd(175, HW + 30));
-      D.position.set(p.x, 70, p.y);
+      // uniform point in the ellipse (slightly inset so blades stay inside the hiding zone)
+      const r = Math.sqrt(Math.random()) * 0.92,
+        t = rnd(0, Math.PI * 2),
+        u = Math.cos(t) * r * z.a,
+        v = Math.sin(t) * r * z.b;
+      D.position.set(z.x + u * c - v * sn, 70, z.y + u * sn + v * c);
       D.rotation.set(rnd(-0.2, 0.2), rnd(0, 3), rnd(-0.2, 0.2));
       const sc = rnd(0.8, 1.4);
       D.scale.set(sc, sc, sc);
@@ -327,10 +333,10 @@ function buildEnv() {
       im.setColorAt(i, C.setHSL(rnd(0.27, 0.33), rnd(0.45, 0.6), rnd(0.3, 0.42)));
     }
     env.add(im);
-    for (let k = -2; k <= 2; k++) {
-      const p = ptAt(bs + k * 125, HW - 110);
-      P(flat(new THREE.CircleGeometry(150, 16)), M(0x2f6b38), p.x, 2.5, p.y, env);
-    }
+    // dark ground under the bush, same ellipse
+    const ground = P(flat(new THREE.CircleGeometry(1, 32)), M(0x2f6b38), z.x, 2.5, z.y, env);
+    ground.scale.set(z.a + 30, 1, z.b + 30);
+    ground.rotation.y = -z.ang;
   });
   // 点缀：路边草簇、野花、碎石（批量绘制，不投阴影）
   const tufts = [],

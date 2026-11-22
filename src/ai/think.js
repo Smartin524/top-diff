@@ -134,7 +134,7 @@ function aiThink(me) {
       if (ds < -200 || ds > 650) {
         continue;
       } // 撤退路上有草就先钻进去断视野
-      const q = ptAt(BUSH[i], HW - 135);
+      const q = bushSpot(i);
       if (Math.hypot(q.x - me.x, q.y - me.y) < 560) {
         return q;
       }
@@ -390,7 +390,7 @@ function aiThink(me) {
   ) {
     const bi = nearBush(me.lastFoe.x, me.lastFoe.y, 120);
     if (bi >= 0) {
-      const bp = ptAt(BUSH[bi], HW - 135),
+      const bp = bushSpot(bi),
         db = Math.hypot(me.x - bp.x, me.y - bp.y);
       const ahead =
         hpP > 0.5 &&
@@ -1487,7 +1487,7 @@ function aiThink(me) {
     if (me.bushPref && seen && hpP > fP - 0.1) {
       const bi = nearBush(p.x, p.y, 150);
       if (bi >= 0) {
-        const q = ptAt(BUSH[bi], HW - 135);
+        const q = bushSpot(bi);
         if (Math.hypot(q.x - foe.x, q.y - foe.y) > Rd - 60 && Math.hypot(q.x - p.x, q.y - p.y) < 420) {
           p = q;
         }

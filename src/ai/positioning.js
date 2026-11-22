@@ -2,12 +2,8 @@
 // AI positioning: bushes, lane zone and storm avoidance.
 
 function nearBush(x, y, pad) {
-  const L = locate(x, y);
-  if (L.off < 170 - (pad || 0)) {
-    return -1;
-  }
-  for (let i = 0; i < 3; i++) {
-    if (Math.abs(L.s - BUSH[i]) < 280 + (pad || 0)) {
+  for (let i = 0; i < BUSH_ZONES.length; i++) {
+    if (inBushZone(BUSH_ZONES[i], x, y, pad || 0)) {
       return i;
     }
   }

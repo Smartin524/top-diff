@@ -387,15 +387,33 @@ function stormTick(dt) {
   }
 }
 
+// Bushes are world-space ellipses beside the lane, long axis along it (diagonal at the corner,
+// where lane distance jumps). Gameplay (bushOf), the bush meshes and AI hiding spots all use
+// these same ellipses, so what you see is exactly where you are hidden.
+const BUSH_ZONES = BUSH.map(s => {
+  const off = (170 + HW) / 2,
+    c = ptAt(s, off),
+    p0 = ptAt(s - 40, off),
+    p1 = ptAt(s + 40, off);
+  return { x: c.x, y: c.y, ang: Math.atan2(p1.y - p0.y, p1.x - p0.x), a: 290, b: (HW - 170) / 2 + 25 };
+});
+// Is (x, y) inside bush zone z, with the ellipse grown by pad?
+function inBushZone(z, x, y, pad = 0) {
+  const dx = x - z.x,
+    dy = y - z.y,
+    c = Math.cos(z.ang),
+    s = Math.sin(z.ang),
+    u = dx * c + dy * s,
+    v = -dx * s + dy * c;
+  return (u / (z.a + pad)) ** 2 + (v / (z.b + pad)) ** 2 <= 1;
+}
 function bushOf(x, y) {
-  const L = locate(x, y);
-  if (L.d > HW || L.off < 170) {
-    return -1;
-  }
-  for (let i = 0; i < 3; i++) {
-    if (Math.abs(L.s - BUSH[i]) < 280) {
+  for (let i = 0; i < BUSH_ZONES.length; i++) {
+    if (inBushZone(BUSH_ZONES[i], x, y)) {
       return i;
     }
   }
   return -1;
 }
+// A point well inside bush i (where the AI goes to hide).
+const bushSpot = i => ({ x: BUSH_ZONES[i].x, y: BUSH_ZONES[i].y });
